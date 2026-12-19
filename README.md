@@ -48,7 +48,7 @@ human then refines the detected edges by reading the most important manifests.
 │       ├── README.md              # navigation hub
 │       ├── assess.md              # NEW v3 (Phase -1): pre-mining assessment deliverable
 │       ├── _audience_block.md     # NEW v3 (Phase -1): audience-prefix fragment
-│       └── _flavor_strip.md       # NEW v3 (Phase 3): no-op marker for future --flavor
+│       └── _flavor_strip.md       # contract for the implemented --flavor blocks
 ├── references/                    # Loaded on demand during writing
 │   ├── topology_method.md         # the two-stage methodology + how to extend
 │   ├── doc_outlines.md            # canonical section-by-section outlines

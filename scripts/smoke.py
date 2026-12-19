@@ -57,6 +57,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import hashlib
 import io
 import re
 import shutil
@@ -494,6 +495,60 @@ def _language_heading_self_check() -> int:
     return failures
 
 
+def _flavor_output_self_check() -> int:
+    """Prove every flavor is observable and remains a pristine draft."""
+    failures = 0
+    flavors = ("general", "pinn", "cli", "lib", "monorepo")
+    templates = scaffold_docs.locate_templates_dir()
+    digests: dict[str, str] = {}
+    with tempfile.TemporaryDirectory(prefix="rsm-flavor-self-check-") as tmp_dir:
+        root = Path(tmp_dir)
+        for flavor in flavors:
+            out_dir = root / flavor
+            with contextlib.redirect_stdout(io.StringIO()):
+                written, skipped = scaffold_docs.materialize(
+                    templates,
+                    out_dir,
+                    "Demo",
+                    force=True,
+                    keep_flavor=flavor,
+                )
+            developer_guide = out_dir / "developer_guide.md"
+            text = developer_guide.read_text(encoding="utf-8")
+            digests[flavor] = hashlib.sha256(text.encode("utf-8")).hexdigest()
+            with contextlib.redirect_stdout(io.StringIO()):
+                strict_failures = _phase5_checks(out_dir, strict=True)
+            pristine = _is_pristine_scaffold(developer_guide, text)
+            ok = (
+                not skipped
+                and len(written) == len(scaffold_docs.TEMPLATE_FILES)
+                and strict_failures == 0
+                and pristine
+            )
+            failures += 0 if ok else 1
+            _print(
+                f"self-check: flavor={flavor} distinct output and strict pristine",
+                ok,
+                ""
+                if ok
+                else (
+                    f"written={written}, skipped={skipped}, "
+                    f"strict failures={strict_failures}, pristine={pristine}"
+                ),
+            )
+
+    unique = len(set(digests.values())) == len(flavors)
+    failures += 0 if unique else 1
+    _print(
+        "self-check: five flavors produce distinct developer guides",
+        unique,
+        "" if unique else ", ".join(
+            f"{flavor}={digest}" for flavor, digest in digests.items()
+        ),
+    )
+    return failures
+
+
 def _safe_smoke(*, write: bool, keep_tmp: bool = False, strict: bool = False,
                 guides_dir: Path | None = None) -> int:
     """Replicate the AGENTS.md safe smoke test.
@@ -657,6 +712,7 @@ def main(argv: list[str] | None = None) -> int:
     failures += _strict_exemption_self_checks()
     failures += _version_gate_self_check()
     failures += _pristine_combination_self_check()
+    failures += _flavor_output_self_check()
     failures += _language_heading_self_check()
     failures += _safe_smoke(write=not args.check_only, keep_tmp=args.keep_tmp,
                             strict=args.strict, guides_dir=args.guides_dir)

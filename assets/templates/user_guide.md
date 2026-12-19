@@ -26,13 +26,41 @@ In one sentence: {{ONE_SENTENCE_PITCH}}.
 ```bash
 {{INSTALL_COMMANDS}}
 ```
+<!-- flavor: cli -->
+### 2.1 Command-line invocation
 
+Verify the installed executable and its version before running a command:
+
+```bash
+{{CLI_VERSION_COMMAND}}
+```
+
+| Command | Purpose | Example |
+| --- | --- | --- |
+| `{{CLI_COMMAND_1}}` | {{CLI_COMMAND_1_PURPOSE}} | `{{CLI_COMMAND_1_EXAMPLE}}` |
+| `{{CLI_COMMAND_2}}` | {{CLI_COMMAND_2_PURPOSE}} | `{{CLI_COMMAND_2_EXAMPLE}}` |
+
+Exit codes users can act on: {{CLI_USER_EXIT_CODES}}.
+
+Shell completion and non-interactive usage: {{CLI_COMPLETION_AND_SCRIPTING}}.
+<!-- /flavor: cli -->
 ## 3. Choosing a backend / runtime
 
 > Delete this section if the project has no multi-backend support.
 
 {{BACKEND_CHOICE_TABLE}}
+<!-- flavor: pinn -->
+### 3.1 Physics-informed workflow
 
+For each supported numerical backend, record the backend selection command and the backend-specific behavior users must know.
+
+| Backend | Selection | Supported AD operations | Known limitations |
+| --- | --- | --- | --- |
+| `{{PINN_BACKEND_1}}` | `{{PINN_BACKEND_1_SELECT}}` | {{PINN_BACKEND_1_AD}} | {{PINN_BACKEND_1_LIMITS}} |
+| `{{PINN_BACKEND_2}}` | `{{PINN_BACKEND_2_SELECT}}` | {{PINN_BACKEND_2_AD}} | {{PINN_BACKEND_2_LIMITS}} |
+
+Minimum reproducible PINN example: `{{PINN_EXAMPLE_PATH}}`.
+<!-- /flavor: pinn -->
 ## 4. Global configuration
 
 ```python
@@ -44,7 +72,21 @@ Key knobs:
 - `{{CONFIG_KEY_2}}` — {{CONFIG_KEY_2_DESC}}
 
 > List every user-facing knob here — exhaustive, not a sample (harvest from the config module).
+<!-- flavor: lib -->
+### 4.1 Library integration
 
+Show the smallest supported import and call sequence, then identify the integration boundary.
+
+```{{LIB_EXAMPLE_LANGUAGE}}
+{{LIB_INTEGRATION_SNIPPET}}
+```
+
+Public import path: `{{LIB_PUBLIC_IMPORT_PATH}}`.
+
+Thread-safety / global-state guarantees: {{LIB_STATE_GUARANTEES}}.
+
+Version-compatibility expectations: {{LIB_COMPATIBILITY_EXPECTATIONS}}.
+<!-- /flavor: lib -->
 ## 5. Core-object map
 
 ```
