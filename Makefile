@@ -49,7 +49,7 @@ smoke-strict:
 	  exit $$status
 
 validate: smoke smoke-strict
-	@$(PYTHON) $(SCRIPT_DIR)/check_resources.py
+	@$(PYTHON) $(SCRIPT_DIR)/check_resources.py --strict
 	@echo "validate: full battery + throwaway --strict audit passed."
 
 clean:

@@ -72,6 +72,8 @@ Drop the whole folder into your agent's skill directory:
 
 - **CodeBuddy (project-scoped)**: `<repo>/.codebuddy/skills/repo-doc-miner/`
 - **CodeBuddy (user-scoped)**: `~/.codebuddy/skills/repo-doc-miner/`
+- **Claude Code (project-scoped)**: `<repo>/.claude/skills/repo-doc-miner/`
+- **Claude Code (user-scoped)**: `~/.claude/skills/repo-doc-miner/`
 
 The agent auto-discovers the skill via `SKILL.md`.
 

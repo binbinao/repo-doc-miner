@@ -23,8 +23,24 @@ applies: the placeholders `scaffold_docs.py` substitutes itself
 (`{{PROJECT_NAME}}`, `{{AUDIENCE}}`) must not survive. Every other
 `{{...}}` placeholder and every `<...>` slot is filled in by hand during
 Phase 4 / Phase 3, so it is reported as `[INFO]` and only fails under
-`--strict`, and only for a file that no longer carries a
-`TODO(doc-miner)` marker (i.e. claims to be publish-ready).
+`--strict`. Placeholder names may contain digits (`{{ALIAS_1}}`,
+`{{CH10_CUSTOM_CB}}`); lowercase names are not placeholders.
+
+Under `--strict`, a file is publish-ready when it has no real
+`TODO(doc-miner)` marker other than a template placeholder-sweep reminder.
+The reminder therefore cannot hide residue. Two narrow exemptions keep a
+fresh scaffold green: (1) a file byte-identical to output produced by the
+current scaffolder is still an untouched draft, and (2) any other real
+`TODO(doc-miner)` marker means the file explicitly records unresolved work.
+As soon as an otherwise publish-ready file is edited, every remaining
+uppercase/digit/underscore placeholder is reported and fails the check.
+
+A real TODO directive is a line whose TODO marker is followed by a colon;
+a bare `TODO(doc-miner)` mention is documentation, not a directive. Lines
+inside fenced code blocks are examples, not directives either. Under
+`--strict`, a file exempted by real directives emits a warning that names
+the file and the number of placeholders skipped, so the exemption is never
+silent.
 
 `--check-only` runs only the `gen_topology.py` step — that step still
 writes `topology.md` into the throwaway directory; only the Phase-4
@@ -40,6 +56,8 @@ Exit codes
 from __future__ import annotations
 
 import argparse
+import contextlib
+import io
 import re
 import shutil
 import subprocess
@@ -50,6 +68,11 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent
+
+if str(HERE) not in sys.path:
+    sys.path.insert(0, str(HERE))
+
+import scaffold_docs
 
 # Sanity: the Phase 3 + Phase 4 auxiliary files must exist.
 for _aux_path in (
@@ -66,6 +89,37 @@ for _aux_path in (
 # untouched. Membership is exact so that e.g. `{{PRIMARY_AUDIENCE}}` (from
 # `assets/templates/assess.md`) is not mistaken for `{{AUDIENCE}}`.
 SCAFFOLDER_PLACEHOLDERS = frozenset({"{{PROJECT_NAME}}", "{{AUDIENCE}}"})
+PLACEHOLDER_RE = re.compile(r"\{\{[A-Z0-9_]+\}\}")
+TODO_MARKER = "TODO(doc-miner)"
+TODO_DIRECTIVE_RE = re.compile(
+    r"^\s*(?:[-*]\s*)?>?\s*TODO\(doc-miner\):", re.MULTILINE
+)
+PLACEHOLDER_SWEEP_RE = re.compile(
+    r"^\s*>\s*TODO\(doc-miner\):\s*(?:no|remove any) remaining "
+    r".*placeholders before publishing\.",
+    re.MULTILINE,
+)
+
+
+def _outside_fenced_code(text: str) -> str:
+    """Return ``text`` with fenced code-block lines replaced by blanks."""
+    lines: list[str] = []
+    open_run = 0
+    for line in text.splitlines():
+        stripped = line.lstrip()
+        run = len(stripped) - len(stripped.lstrip("`"))
+        is_fence = stripped.startswith("```")
+        if open_run:
+            lines.append("")
+            if is_fence and run >= open_run and not stripped[run:].strip():
+                open_run = 0
+            continue
+        if is_fence:
+            open_run = run
+            lines.append("")
+            continue
+        lines.append(line)
+    return "\n".join(lines)
 
 
 def _print(check: str, ok: bool, detail: str = "") -> None:
@@ -108,6 +162,274 @@ def _fence_problems(text: str) -> list[str]:
     if open_run:
         problems.append(f"line {open_line}: unclosed ```{open_info} block")
     return problems
+
+
+def _placeholder_residue(text: str) -> list[str]:
+    """Return the unique uppercase/digit/underscore placeholders in text."""
+    return sorted(set(PLACEHOLDER_RE.findall(text)))
+
+
+def _real_todo_markers(text: str) -> int:
+    """Count real TODO directives outside fences, excluding sweep reminders.
+
+    A directive requires the colon after ``TODO(doc-miner)``. Bare mentions
+    and examples inside fenced code blocks do not exempt a file from the
+    strict placeholder gate.
+    """
+    outside_fences = _outside_fenced_code(text)
+    without_reminders = PLACEHOLDER_SWEEP_RE.sub("", outside_fences)
+    return len(TODO_DIRECTIVE_RE.findall(without_reminders))
+
+
+def _project_names_for_template(source: str, text: str) -> set[str]:
+    """Infer project names that could have produced a scaffolded H1."""
+    heading_forms = [source.splitlines()[0]]
+    for forms in scaffold_docs._LANG_HEADINGS.values():
+        heading_forms.extend(forms)
+
+    names: set[str] = set()
+    for heading in heading_forms:
+        if "{{PROJECT_NAME}}" not in heading:
+            continue
+        prefix, suffix = heading.split("{{PROJECT_NAME}}", 1)
+        match = re.search(
+            rf"^{re.escape(prefix)}(.+?){re.escape(suffix)}$", text, re.MULTILINE
+        )
+        if match:
+            names.add(match.group(1))
+    return names
+
+
+def _is_pristine_scaffold(path: Path, text: str) -> bool:
+    """Return True only for byte-identical current-scaffolder output."""
+    template = REPO / "assets" / "templates" / path.name
+    if not template.is_file():
+        return False
+
+    source = template.read_text(encoding="utf-8")
+    audience_prefix = ""
+    audience_match = re.match(r"<!-- audience: (.+?) -->\n", text)
+    if audience_match:
+        audience_block = (
+            REPO / "assets" / "templates" / "_audience_block.md"
+        ).read_text(encoding="utf-8")
+        audience_prefix = audience_block.replace(
+            "{{AUDIENCE}}", audience_match.group(1)
+        )
+
+    for project_name in _project_names_for_template(source, text):
+        substituted = source.replace("{{PROJECT_NAME}}", project_name)
+        if audience_prefix:
+            substituted = (
+                audience_prefix.replace("{{PROJECT_NAME}}", project_name)
+                + substituted
+            )
+        languages = ("bilingual", "en", "zh") if path.name in scaffold_docs._LANG_HEADINGS else ("bilingual",)
+        for flavor in ("general", "pinn", "cli", "lib", "monorepo"):
+            flavored = scaffold_docs._strip_flavors(substituted, flavor)
+            for language in languages:
+                rendered = scaffold_docs._rewrite_h1(
+                    flavored, language, project_name
+                )
+                if rendered == text:
+                    return True
+    return False
+
+
+def _numeric_placeholder_self_check() -> int:
+    """Prove strict mode catches digit-bearing placeholders.
+
+    The fixture deliberately includes the template reminder that used to
+    exempt the whole file. It is removed before returning, so the check
+    cannot pollute the normal smoke battery.
+    """
+    expected = ["{{ALIAS_1}}", "{{BACKEND_2}}", "{{CH10_CUSTOM_CB}}"]
+    failures = 0
+    with tempfile.TemporaryDirectory(prefix="rsm-self-check-") as tmp_dir:
+        fixture = Path(tmp_dir) / "numeric_placeholders.md"
+        fixture.write_text(
+            "> TODO(doc-miner): no remaining `{{...}}` placeholders before publishing.\n\n"
+            f"{' '.join(expected)} {{lowercase_not_a_placeholder}}\n",
+            encoding="utf-8",
+        )
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            strict_failures = _phase5_checks(Path(tmp_dir), strict=True)
+            default_failures = _phase5_checks(Path(tmp_dir), strict=False)
+        report = output.getvalue()
+
+    detected = all(placeholder in report for placeholder in expected)
+    lowercase_ignored = "{{lowercase_not_a_placeholder}}" not in report
+    ok = strict_failures == 1 and default_failures == 0 and detected and lowercase_ignored
+    _print(
+        "self-check: digit-bearing placeholders fail --strict",
+        ok,
+        "" if ok else (
+            f"strict failures={strict_failures}, default failures={default_failures}, "
+            f"detected={detected}, lowercase ignored={lowercase_ignored}"
+        ),
+    )
+    return 0 if ok else 1
+
+
+def _strict_exemption_self_checks() -> int:
+    """Prove scaffolded and fenced TODO examples cannot hide placeholders."""
+    expected = ["{{ALIAS_1}}", "{{BACKEND_2}}"]
+    with tempfile.TemporaryDirectory(prefix="rsm-strict-self-check-") as tmp_dir:
+        root = Path(tmp_dir)
+        guides = root / "docs" / "guides"
+        with contextlib.redirect_stdout(io.StringIO()):
+            written, skipped = scaffold_docs.materialize(
+                scaffold_docs.locate_templates_dir(),
+                guides,
+                "Demo",
+                force=True,
+            )
+        topology = guides / "topology.md"
+        topology.write_text(
+            topology.read_text(encoding="utf-8")
+            + f"\n{' '.join(expected)}\n",
+            encoding="utf-8",
+        )
+        scaffold_output = io.StringIO()
+        with contextlib.redirect_stdout(scaffold_output):
+            scaffold_failures = _phase5_checks(guides, strict=True)
+        scaffold_report = scaffold_output.getvalue()
+
+        fenced = root / "fenced_todo.md"
+        fenced.write_text(
+            "```markdown\n> TODO(doc-miner): example only\n```\n\n"
+            f"{' '.join(expected)}\n",
+            encoding="utf-8",
+        )
+        fenced_output = io.StringIO()
+        with contextlib.redirect_stdout(fenced_output):
+            fenced_failures = _phase5_checks(root, strict=True)
+        fenced_report = fenced_output.getvalue()
+
+        directive = root / "directive.md"
+        directive.write_text(
+            "> TODO(doc-miner): unresolved evidence\n\n"
+            f"{' '.join(expected)}\n",
+            encoding="utf-8",
+        )
+        directive_output = io.StringIO()
+        with contextlib.redirect_stdout(directive_output):
+            directive_failures = _phase5_checks(root, strict=True)
+        directive_report = directive_output.getvalue()
+
+    scaffold_ok = (
+        topology.name in written
+        and not skipped
+        and scaffold_failures == 1
+        and all(placeholder in scaffold_report for placeholder in expected)
+    )
+    fenced_ok = (
+        fenced_failures == 1
+        and all(placeholder in fenced_report for placeholder in expected)
+    )
+    directive_ok = (
+        directive_failures == 1
+        and "[WARN] directive.md: skipped 2 placeholder(s)" in directive_report
+    )
+    _print(
+        "self-check: scaffolded topology placeholders fail --strict",
+        scaffold_ok,
+        "" if scaffold_ok else f"strict failures={scaffold_failures}",
+    )
+    _print(
+        "self-check: fenced TODO example does not exempt --strict",
+        fenced_ok,
+        "" if fenced_ok else f"strict failures={fenced_failures}",
+    )
+    _print(
+        "self-check: real TODO exemption emits strict warning",
+        directive_ok,
+        "" if directive_ok else f"strict failures={directive_failures}",
+    )
+    return 0 if scaffold_ok and fenced_ok and directive_ok else 1
+
+
+def _version_gate_self_check() -> int:
+    """Prove the resource version gate's mismatch and Unreleased behavior."""
+    import check_resources
+
+    original_root = check_resources.ROOT
+    failures = 0
+    scenarios = (
+        ("3.0.0", "## [3.0.0]\n", 0),
+        ("3.0.0", "## [2.0.0]\n", 1),
+        ("1.4.0", "## [Unreleased]\n\n## [1.4.0]\n", 0),
+        ("3.0.0", "## [Unreleased]\n\n## [1.4.0]\n", 1),
+    )
+    try:
+        with tempfile.TemporaryDirectory(prefix="rsm-version-self-check-") as tmp_dir:
+            root = Path(tmp_dir)
+            check_resources.ROOT = root
+            for skill_version, changelog, expected in scenarios:
+                (root / "SKILL.md").write_text(
+                    f"---\nname: demo\nversion: {skill_version}\n---\n",
+                    encoding="utf-8",
+                )
+                (root / "CHANGELOG.md").write_text(
+                    changelog, encoding="utf-8"
+                )
+                output = io.StringIO()
+                with contextlib.redirect_stdout(output):
+                    status = check_resources._version_check(strict=True)
+                report = output.getvalue()
+                ok = status == expected
+                if changelog.startswith("## [Unreleased]"):
+                    ok = ok and "skipped non-version CHANGELOG heading" in report
+                failures += 0 if ok else 1
+                _print(
+                    f"self-check: version gate {skill_version} vs "
+                    f"{changelog.splitlines()[0]}",
+                    ok,
+                    "" if ok else f"status={status}, expected={expected}",
+                )
+    finally:
+        check_resources.ROOT = original_root
+    return failures
+
+
+def _pristine_combination_self_check() -> int:
+    """Prove every language/flavor scaffold is recognized as pristine."""
+    failures = 0
+    templates = scaffold_docs.locate_templates_dir()
+    with tempfile.TemporaryDirectory(prefix="rsm-pristine-self-check-") as tmp_dir:
+        root = Path(tmp_dir)
+        for lang in ("bilingual", "en", "zh"):
+            for flavor in ("general", "pinn", "cli", "lib", "monorepo"):
+                out_dir = root / lang / flavor
+                with contextlib.redirect_stdout(io.StringIO()):
+                    written, skipped = scaffold_docs.materialize(
+                        templates,
+                        out_dir,
+                        "Demo",
+                        force=True,
+                        write_assess=True,
+                        keep_flavor=flavor,
+                        lang=lang,
+                    )
+                mismatches = [
+                    name
+                    for name in written
+                    if not _is_pristine_scaffold(
+                        out_dir / name,
+                        (out_dir / name).read_text(encoding="utf-8"),
+                    )
+                ]
+                ok = not skipped and len(written) == 6 and not mismatches
+                failures += 0 if ok else 1
+                _print(
+                    f"self-check: pristine scaffold lang={lang} flavor={flavor}",
+                    ok,
+                    ""
+                    if ok
+                    else f"written={written}, skipped={skipped}, mismatches={mismatches}",
+                )
+    return failures
 
 
 def _safe_smoke(*, write: bool, keep_tmp: bool = False, strict: bool = False,
@@ -193,9 +515,10 @@ def _phase5_checks(guides_dir: Path, *, strict: bool = False) -> int:
     #     publish-ready.
     for md in sorted(guides_dir.glob("*.md")):
         text = md.read_text(encoding="utf-8")
-        publish_ready = "TODO(doc-miner)" not in text
+        pristine_scaffold = _is_pristine_scaffold(md, text)
+        publish_ready = not pristine_scaffold and _real_todo_markers(text) == 0
 
-        found = sorted(set(re.findall(r"\{\{[A-Z_]+\}\}", text)))
+        found = _placeholder_residue(text)
         broken = [p for p in found if p in SCAFFOLDER_PLACEHOLDERS]
         pending = [p for p in found if p not in SCAFFOLDER_PLACEHOLDERS]
         if broken:
@@ -207,7 +530,14 @@ def _phase5_checks(guides_dir: Path, *, strict: bool = False) -> int:
         else:
             _print(f"{md.name}: no leftover placeholders", True)
         if pending:
-            print(f"[INFO] {md.name}: {len(pending)} Phase-4 placeholder(s) pending fill-in")
+            state = "untouched scaffold" if pristine_scaffold else "pending fill-in"
+            print(f"[INFO] {md.name}: {len(pending)} Phase-4 placeholder(s) ({state})")
+            if strict and not pristine_scaffold and _real_todo_markers(text):
+                print(
+                    f"[WARN] {md.name}: skipped {len(pending)} placeholder(s) "
+                    "because real TODO(doc-miner) directives mark the file as "
+                    "not publish-ready"
+                )
 
         slots = sorted(set(re.findall(r"<[a-z -]+>", text)))
         if strict and slots and publish_ready:
@@ -221,9 +551,12 @@ def _phase5_checks(guides_dir: Path, *, strict: bool = False) -> int:
     # 4. Informational: TODO(doc-miner) count per file.
     for md in sorted(guides_dir.glob("*.md")):
         text = md.read_text(encoding="utf-8")
-        todo = text.count("TODO(doc-miner)")
+        todo = _real_todo_markers(text)
         if todo:
-            print(f"[INFO] {md.name}: {todo} TODO(doc-miner) marker(s) (expected before Phase 4 fill-in)")
+            print(
+                f"[INFO] {md.name}: {todo} real TODO(doc-miner) directive(s) "
+                "(expected before Phase 4 fill-in)"
+            )
 
     return failures
 
@@ -235,7 +568,9 @@ def main(argv: list[str] | None = None) -> int:
                              "throwaway dir); skip the Phase-4 scaffolder step.")
     parser.add_argument("--strict", action="store_true",
                         help="Full Phase-5 publish gate: also fail on Phase-4 placeholders and "
-                             "<angle-bracket> slots left in a file with no TODO(doc-miner) marker.")
+                             "<angle-bracket> slots left in a publish-ready file. The template "
+                             "placeholder-sweep reminder does not make a file publish-ready; "
+                             "byte-identical untouched scaffold output remains exempt.")
     parser.add_argument("--keep-tmp", action="store_true",
                         help="Leave the throwaway directory behind for inspection (its path is printed).")
     parser.add_argument("--guides-dir", type=Path, default=None,
@@ -256,8 +591,12 @@ def main(argv: list[str] | None = None) -> int:
     print(f"  repo: {REPO}")
     print()
 
-    failures = _safe_smoke(write=not args.check_only, keep_tmp=args.keep_tmp,
-                           strict=args.strict, guides_dir=args.guides_dir)
+    failures = _numeric_placeholder_self_check()
+    failures += _strict_exemption_self_checks()
+    failures += _version_gate_self_check()
+    failures += _pristine_combination_self_check()
+    failures += _safe_smoke(write=not args.check_only, keep_tmp=args.keep_tmp,
+                            strict=args.strict, guides_dir=args.guides_dir)
     print()
     if failures:
         print(f"FAILED: {failures} check(s) did not pass.", file=sys.stderr)

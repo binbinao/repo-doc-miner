@@ -39,6 +39,3 @@ jobs:
 
       - name: Run validation suite
         run: make validate
-
-      - name: Check documented resources
-        run: python3 scripts/check_resources.py
