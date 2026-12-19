@@ -2,18 +2,26 @@
 """Cross-check the SKILL.md `## Resources` section against the actual
 files under `assets/templates/`, `references/`, and `scripts/`.
 
-Run via `python3 scripts/check_resources.py`. Always exits 0; the check
-is informational. Use this to spot drift after adding a new template or
-reference: if the script reports "1 disk file missing from SKILL.md",
-add the new file to the `## Resources` section.
+Run via `python3 scripts/check_resources.py`. By default the checks are
+informational and always exit 0. Use this to spot drift after adding a new
+template or reference: if the script reports "1 disk file missing from
+SKILL.md", add the new file to the `## Resources` section.
+
+Pass `--strict` to make the version check a gate: the newest semantic
+version heading in CHANGELOG.md must equal the `version` field in
+SKILL.md frontmatter. Non-version headings such as `[Unreleased]` are
+skipped and reported. Resource drift remains informational in both modes.
 
 Exit codes
 ----------
-    0  always
+    0  checks completed; without --strict this is always the result
+    1  --strict was passed and the versions differ or cannot be parsed
+    2  invocation error (unknown argument)
 """
 
 from __future__ import annotations
 
+import argparse
 import re
 import sys
 from pathlib import Path
@@ -26,6 +34,34 @@ EXCLUDE = {
     "__pycache__",
     "smoke.py",  # not in SKILL.md Resources; the smoke battery is a dev tool
 }
+VERSION_RE = re.compile(r"^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$")
+
+
+def _skill_version() -> str | None:
+    """Read the version field from SKILL.md's YAML-style frontmatter."""
+    text = (ROOT / "SKILL.md").read_text(encoding="utf-8")
+    lines = text.splitlines()
+    if not lines or lines[0].strip() != "---":
+        return None
+    for line in lines[1:]:
+        if line.strip() == "---":
+            break
+        match = re.match(r"^version:\s*[\"']?([^\"'\s#]+)", line)
+        if match:
+            return match.group(1)
+    return None
+
+
+def _latest_changelog_version() -> tuple[str | None, list[str]]:
+    """Return the newest version heading and any skipped non-version headings."""
+    text = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    skipped: list[str] = []
+    for match in re.finditer(r"^##\s+\[([^\]]+)\]", text, re.MULTILINE):
+        candidate = match.group(1).strip()
+        if VERSION_RE.fullmatch(candidate):
+            return candidate, skipped
+        skipped.append(candidate)
+    return None, skipped
 
 
 def _disk_files() -> dict[str, list[str]]:
@@ -83,7 +119,45 @@ def _skill_entries() -> dict[str, list[str]]:
     return out
 
 
-def main() -> int:
+def _version_check(strict: bool) -> int:
+    skill_version = _skill_version()
+    changelog_version, skipped = _latest_changelog_version()
+    for heading in skipped:
+        print(f"  INFO skipped non-version CHANGELOG heading: [{heading}]")
+
+    if skill_version is None or changelog_version is None:
+        detail = (
+            f"SKILL.md version={skill_version!r}, "
+            f"latest CHANGELOG version={changelog_version!r}"
+        )
+        marker = "FAIL" if strict else "INFO"
+        print(f"  {marker} version check could not parse both versions: {detail}")
+        return 1 if strict else 0
+
+    if skill_version == changelog_version:
+        print(
+            f"  OK   version match: SKILL.md {skill_version} == "
+            f"CHANGELOG.md {changelog_version}"
+        )
+        return 0
+
+    marker = "FAIL" if strict else "INFO"
+    print(
+        f"  {marker} version mismatch: SKILL.md {skill_version} != "
+        f"CHANGELOG.md {changelog_version}"
+    )
+    return 1 if strict else 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument(
+        "--strict",
+        action="store_true",
+        help="Fail when the newest CHANGELOG.md version differs from SKILL.md.",
+    )
+    args = parser.parse_args(argv)
+
     disk = _disk_files()
     skill = _skill_entries()
     print("check_resources.py — SKILL.md Resources vs disk")
@@ -102,7 +176,14 @@ def main() -> int:
             for p in sorted(only_skill):
                 print(f"  INFO skill-only (may be a mention in prose, not a link): {p}")
         print()
-    print("OK: check complete (informational; does not fail the build).")
+    print("### version")
+    status = _version_check(args.strict)
+    print()
+    if status:
+        print("FAILED: strict version check did not pass.", file=sys.stderr)
+        return status
+    mode = "strict version gate enabled" if args.strict else "informational; does not fail the build"
+    print(f"OK: check complete ({mode}).")
     return 0
 
 
