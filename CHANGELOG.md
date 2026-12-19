@@ -2,6 +2,39 @@
 
 All notable changes to `repo-doc-miner` are documented in this file. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [3.1.0] — 2026-12-19
+
+Completes the `--lang` and `--flavor` scaffolder contracts that shipped as partial implementations in the v3 line, and makes their template output genuinely flavor-specific.
+
+### Added
+
+- `--flavor` now has real template content (PR #8): the five supported values (`general`, `pinn`, `cli`, `lib`, `monorepo`) produce mutually distinct `developer_guide.md` files.
+  - `cli` adds the command-line execution path and command contract.
+  - `lib` adds the public API contract.
+  - `monorepo` adds package boundaries.
+  - The former `backend` block is merged into `pinn`, which now covers backend interfaces, AD entry points, and the backend test matrix.
+- `assets/templates/_flavor_strip.md`, `SKILL.md`, and `README.md` now describe `--flavor` as an implemented contract rather than a future flag or no-op marker.
+
+### Changed
+
+- `--lang` now covers the H1 headings of `topology.md` and `assess.md` in addition to the five core templates (PR #7).
+- Version references in `AGENTS.md` and `CLAUDE.md` are aligned with the current release (`v3.1.0`).
+
+### Fixed
+
+- `materialize()` previously never called `_rewrite_h1` for `assess.md`, so `--lang en` and `--lang zh` silently left its H1 bilingual. The rewrite now applies to the optional assessment deliverable too.
+
+### Validation
+
+- `--lang bilingual` (the default) remains byte-identical to the previous output.
+- `--flavor general` (the default) remains byte-identical to the previous output.
+- `scripts/smoke.py` checks that every flavor produces a distinct, strict-mode-clean `developer_guide.md` and that the language modes cover all generated H1s.
+
+### Known limitations
+
+- `monorepo` currently has a flavor block only in `developer_guide.md`; in `user_guide.md`, `general` and `monorepo` produce the same output.
+- `--lang` rewrites H1 headings only; H2 headings and body prose are not translated.
+
 ## [3.0.0] — 2026-11-28
 
 Aligns this changelog with the `SKILL.md` frontmatter version (`3.0.0` since the v3 line of 2026-10-11; the `[1.x]` entries below were the SDD optimization line's internal track, and from here on the two counters are one). This entry records the work that landed on `main` while the SDD line was in flight, plus the merge (PR #3) that brought the two lines together.
