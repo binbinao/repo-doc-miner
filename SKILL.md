@@ -1,7 +1,7 @@
 ---
 name: repo-doc-miner
 description: Mine an existing Git repository using a two-stage "topology-first → module-deep-dive" method and generate a coordinated **five-file** Markdown doc set — a repo topology map (Mermaid), developer guide, user guide, from-beginner-to-expert tutorial, and a navigation `README.md` — saved into the repository's `docs/guides/` folder. Use this skill when the user asks to "dig into / mine / analyze this project and produce documentation", "generate a repo topology / architecture map and docs", "write onboarding docs from the codebase", or any similar request where the deliverable is a coordinated doc set derived from reading the current repository.
-version: 3.0.0
+version: 3.1.0
 ---
 
 # Repo Doc Miner (v3 — Topology-First + Pre-Mining Assessment)
