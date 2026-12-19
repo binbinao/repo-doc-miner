@@ -432,6 +432,68 @@ def _pristine_combination_self_check() -> int:
     return failures
 
 
+def _language_heading_self_check() -> int:
+    """Prove --lang covers all six files and keeps bilingual unchanged."""
+    expected = {
+        "bilingual": {
+            "topology.md": "# Demo — Repository Topology Map",
+            "assess.md": "# Demo — Pre-Mining Assessment",
+            "README.md": "# Demo 指南中心 / Guide Hub",
+            "developer_guide.md": "# Demo 开发者文档 / Developer Guide",
+            "user_guide.md": "# Demo 用户文档 / User Guide",
+            "tutorial.md": (
+                "# Demo 从入门到精通 / From Beginner to Expert Tutorial"
+            ),
+        },
+        "en": {
+            "topology.md": "# Demo — Repository Topology Map",
+            "assess.md": "# Demo — Pre-Mining Assessment",
+            "README.md": "# Demo Guide Hub",
+            "developer_guide.md": "# Demo Developer Guide",
+            "user_guide.md": "# Demo User Guide",
+            "tutorial.md": "# Demo From Beginner to Expert Tutorial",
+        },
+        "zh": {
+            "topology.md": "# Demo — 仓库拓扑图",
+            "assess.md": "# Demo — 挖掘前评估",
+            "README.md": "# Demo 指南中心",
+            "developer_guide.md": "# Demo 开发者文档",
+            "user_guide.md": "# Demo 用户文档",
+            "tutorial.md": "# Demo 从入门到精通",
+        },
+    }
+    templates = scaffold_docs.locate_templates_dir()
+    failures = 0
+    with tempfile.TemporaryDirectory(prefix="rsm-lang-self-check-") as tmp_dir:
+        root = Path(tmp_dir)
+        for lang, headings in expected.items():
+            out_dir = root / lang
+            with contextlib.redirect_stdout(io.StringIO()):
+                written, skipped = scaffold_docs.materialize(
+                    templates,
+                    out_dir,
+                    "Demo",
+                    force=True,
+                    write_assess=True,
+                    lang=lang,
+                )
+            mismatches = []
+            for name, heading in headings.items():
+                lines = (out_dir / name).read_text(encoding="utf-8").splitlines()
+                if not lines or lines[0] != heading:
+                    mismatches.append(name)
+            ok = not skipped and len(written) == 6 and not mismatches
+            failures += 0 if ok else 1
+            _print(
+                f"self-check: H1 language coverage lang={lang}",
+                ok,
+                ""
+                if ok
+                else f"written={written}, skipped={skipped}, mismatches={mismatches}",
+            )
+    return failures
+
+
 def _safe_smoke(*, write: bool, keep_tmp: bool = False, strict: bool = False,
                 guides_dir: Path | None = None) -> int:
     """Replicate the AGENTS.md safe smoke test.
@@ -595,6 +657,7 @@ def main(argv: list[str] | None = None) -> int:
     failures += _strict_exemption_self_checks()
     failures += _version_gate_self_check()
     failures += _pristine_combination_self_check()
+    failures += _language_heading_self_check()
     failures += _safe_smoke(write=not args.check_only, keep_tmp=args.keep_tmp,
                             strict=args.strict, guides_dir=args.guides_dir)
     print()

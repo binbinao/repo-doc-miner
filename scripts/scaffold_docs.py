@@ -94,6 +94,16 @@ def _strip_flavors(text: str, keep: str) -> str:
 # `{{PROJECT_NAME}}` happens before the rewrite, so the helper
 # substitutes the project name into each form.
 _LANG_HEADINGS: dict[str, tuple[str, str, str]] = {
+    "topology.md": (
+        "# {{PROJECT_NAME}} — Repository Topology Map",
+        "# {{PROJECT_NAME}} — Repository Topology Map",
+        "# {{PROJECT_NAME}} — 仓库拓扑图",
+    ),
+    "assess.md": (
+        "# {{PROJECT_NAME}} — Pre-Mining Assessment",
+        "# {{PROJECT_NAME}} — Pre-Mining Assessment",
+        "# {{PROJECT_NAME}} — 挖掘前评估",
+    ),
     "developer_guide.md": (
         "# {{PROJECT_NAME}} 开发者文档 / Developer Guide",
         "# {{PROJECT_NAME}} Developer Guide",
@@ -175,10 +185,10 @@ def materialize(
     tagged with that name. ``{{PROJECT_NAME}}`` substitution and the
     audience prefix are applied first, so the strip sees final text.
 
-    ``lang`` selects the H1 heading language for the four templates that
-    carry bilingual H1s: ``bilingual`` (default) leaves the H1 unchanged,
-    ``en`` rewrites it to the English-only form, and ``zh`` rewrites it
-    to the Chinese-only form. H2 sections are not rewritten.
+    ``lang`` selects the H1 heading language for the five core templates
+    and the optional ``assess.md``: ``bilingual`` (default) leaves every
+    H1 unchanged, ``en`` rewrites it to the English-only form, and ``zh``
+    rewrites it to the Chinese-only form. H2 sections are not rewritten.
     """
     out_dir.mkdir(parents=True, exist_ok=True)
 
@@ -222,6 +232,7 @@ def materialize(
             if audience_prefix:
                 text = audience_prefix + text
             text = _strip_flavors(text, keep_flavor)
+            text = _rewrite_h1(text, lang, project_name)
             assess_dst.write_text(text, encoding="utf-8")
             written.append("assess.md")
             print(f"  wrote {assess_dst}")
@@ -281,8 +292,9 @@ def main(argv: list[str] | None = None) -> int:
         "--lang",
         default="bilingual",
         choices=["bilingual", "en", "zh"],
-        help=("Pick the H1 heading language for the 5 core templates. "
-              "Default: 'bilingual' (Chinese + English subtitle). "
+        help=("Pick the H1 heading language for the 5 core templates and "
+              "the optional assess.md. Default: 'bilingual' (leave template "
+              "H1s unchanged). "
               "'en' drops the Chinese half; 'zh' drops the English subtitle. "
               "H2 sections are always in English (the templates don't yet "
               "carry parallel Chinese H2s); this flag is intentionally narrow."),
