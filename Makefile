@@ -7,6 +7,8 @@
 # adds the Phase 4 --guides-dir --strict audit (informational, exits 0
 # on a draft-state scaffold).
 #
+# `make validate` finishes with the informational resource inventory check.
+#
 # `make clean` removes build caches and the throwaway guides directory
 # the smoke battery creates; it does not touch any user files.
 
@@ -25,7 +27,7 @@ help:
 	@echo "  test           run the full battery (scripts/smoke.py); exits non-zero on failure"
 	@echo "  smoke          alias for test"
 	@echo "  smoke-strict   scaffold a throwaway + audit with --strict --guides-dir"
-	@echo "  validate       run smoke + smoke-strict (full validation suite)"
+	@echo "  validate       run smoke + smoke-strict + check_resources"
 	@echo "  clean          remove __pycache__ and the throwaway guides/ subdirectory"
 	@echo "  help           this message (default)"
 	@echo ""
@@ -47,6 +49,7 @@ smoke-strict:
 	  exit $$status
 
 validate: smoke smoke-strict
+	@$(PYTHON) $(SCRIPT_DIR)/check_resources.py
 	@echo "validate: full battery + throwaway --strict audit passed."
 
 clean:
