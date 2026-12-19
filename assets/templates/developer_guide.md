@@ -31,7 +31,20 @@ Headline capabilities:
 ```
 {{REPO_TREE_ANNOTATED}}
 ```
+<!-- flavor: monorepo -->
+### 3.1 Package boundaries
 
+List every independently versioned or released package in the monorepo.
+
+| Package | Language / runtime | Manifest | Owning path | Public entry point |
+| --- | --- | --- | --- | --- |
+| `{{MONOREPO_PACKAGE_1}}` | {{MONOREPO_PACKAGE_1_RUNTIME}} | `{{MONOREPO_PACKAGE_1_MANIFEST}}` | `{{MONOREPO_PACKAGE_1_PATH}}` | `{{MONOREPO_PACKAGE_1_ENTRY}}` |
+| `{{MONOREPO_PACKAGE_2}}` | {{MONOREPO_PACKAGE_2_RUNTIME}} | `{{MONOREPO_PACKAGE_2_MANIFEST}}` | `{{MONOREPO_PACKAGE_2_PATH}}` | `{{MONOREPO_PACKAGE_2_ENTRY}}` |
+
+Cross-package dependency policy: {{MONOREPO_DEPENDENCY_POLICY}}.
+
+Shared build / release orchestration: `{{MONOREPO_ORCHESTRATION_PATH}}`.
+<!-- /flavor: monorepo -->
 ## 4. Runtime architecture overview
 
 ```
@@ -50,7 +63,23 @@ Where execution starts, per surface:
 | API / service | `{{ENTRY_API_OR_TODO}}` | {{ENTRY_API_DESC}} |
 | Library import | `{{ENTRY_LIB}}` | {{ENTRY_LIB_DESC}} |
 | Plugin / hook registration | `{{ENTRY_HOOK_OR_TODO}}` | {{ENTRY_HOOK_DESC}} |
+<!-- flavor: cli -->
+### 4.2 Command-line execution path
 
+Trace one invocation from the installed executable to the implementation:
+
+1. Console script / executable: `{{CLI_EXECUTABLE_PATH}}`.
+2. Argument parser: `{{CLI_PARSER_PATH}}::{{CLI_PARSER_SYMBOL}}`.
+3. Command dispatch: `{{CLI_DISPATCH_PATH}}::{{CLI_DISPATCH_SYMBOL}}`.
+4. Process exit contract: {{CLI_EXIT_CONTRACT}}.
+
+| Invocation | Required arguments | Optional flags | stdout / stderr contract |
+| --- | --- | --- | --- |
+| `{{CLI_COMMAND_1}}` | {{CLI_COMMAND_1_REQUIRED_ARGS}} | {{CLI_COMMAND_1_FLAGS}} | {{CLI_COMMAND_1_OUTPUT}} |
+| `{{CLI_COMMAND_2}}` | {{CLI_COMMAND_2_REQUIRED_ARGS}} | {{CLI_COMMAND_2_FLAGS}} | {{CLI_COMMAND_2_OUTPUT}} |
+
+Configuration precedence (flags, environment, config file, defaults): {{CLI_CONFIG_PRECEDENCE}}.
+<!-- /flavor: cli -->
 ## 5. Top-level namespace
 
 | Alias | Real module |
@@ -60,13 +89,26 @@ Where execution starts, per surface:
 | ... | ... |
 
 Source: `{{TOP_INIT_PATH}}`.
+<!-- flavor: lib -->
+### 5.1 Public API contract
 
+Document the supported import surface separately from internal modules.
+
+| Public symbol | Import path | Stability promise | Since |
+| --- | --- | --- | --- |
+| `{{LIB_SYMBOL_1}}` | `{{LIB_SYMBOL_1_IMPORT}}` | {{LIB_SYMBOL_1_STABILITY}} | {{LIB_SYMBOL_1_SINCE}} |
+| `{{LIB_SYMBOL_2}}` | `{{LIB_SYMBOL_2_IMPORT}}` | {{LIB_SYMBOL_2_STABILITY}} | {{LIB_SYMBOL_2_SINCE}} |
+
+Internal-only namespaces: {{LIB_INTERNAL_NAMESPACES}}.
+
+Compatibility / deprecation policy: {{LIB_DEPRECATION_POLICY}}.
+<!-- /flavor: lib -->
 ## 6. Backend / platform abstraction
 
 > Skip this section if the project has no multi-backend indirection.
 
-<!-- flavor: backend -->
-The material below is backend-specific. With `--flavor general`, this whole block is stripped. With `--flavor pinn` (or any other non-`general` flavor that the scaffolder's `choices=` list does not match), the block is also stripped (the scaffolder only knows `general`/`pinn`/`cli`/`lib`/`monorepo`; see `_flavor_strip.md` for the convention).
+<!-- flavor: pinn -->
+The material below is specific to PINN / DeepXDE-shaped libraries with multiple numerical backends.
 
 - Unified interface file: `{{BACKEND_INTERFACE_PATH}}`.
 - Selection priority:
@@ -74,7 +116,9 @@ The material below is backend-specific. With `--flavor general`, this whole bloc
   2. {{BACKEND_PRIORITY_2}}
   3. {{BACKEND_PRIORITY_3}}
 - Enabled-API registry mechanism: {{ENABLED_API_MECHANISM}}.
-<!-- /flavor: backend -->
+- Backend-specific AD entry points: {{PINN_BACKEND_AD_APIS}}.
+- Backend-specific test matrix: `{{PINN_BACKEND_TEST_PATH}}`.
+<!-- /flavor: pinn -->
 
 ## 7. Data & domain layer
 

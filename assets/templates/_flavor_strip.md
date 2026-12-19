@@ -1,26 +1,49 @@
-# Flavor-Strip Marker (`_flavor_strip.md`)
+# Flavor-Strip Contract (`_flavor_strip.md`)
 
-> **This file is a no-op marker.** The current scaffolder does not read it; it exists to document the extension point for a future `--flavor FLAVOR_NAME` flag.
->
-> When that flag lands, the scaffolder will:
->
-> 1. Keep blocks in the 5 core templates (`topology.md`, `developer_guide.md`, `user_guide.md`, `tutorial.md`, `README.md`) that are tagged with the selected flavor's `<!-- flavor: FLAVOR_NAME -->` marker.
-> 2. Strip every other `<!-- flavor: ... -->` block (both the open and close markers, plus the wrapped content).
-> 3. With `--flavor general`, strip every flavor-tagged block (no flavor-specific prose is kept).
->
-> Until that flag lands, this file is documentation only. The current scaffolder iterates only `TEMPLATE_FILES` and never reads `_flavor_strip.md`.
+This file documents the implemented `--flavor FLAVOR_NAME` behavior of
+`scripts/scaffold_docs.py`. The scaffolder does not parse this file at runtime;
+it applies the marker convention below to every materialized template.
+
+1. Keep blocks in the core templates that are tagged with the selected flavor's
+   `<!-- flavor: FLAVOR_NAME -->` marker.
+2. Strip every other `<!-- flavor: ... -->` block, including both markers and
+   the wrapped content.
+3. With `--flavor general`, strip every flavor-tagged block. This preserves the
+   default, flavor-neutral scaffold.
+
+Usage:
+
+```bash
+python3 scripts/scaffold_docs.py <repo-root> \
+    --project-name "MyProject" --flavor cli
+```
 
 ## Reserved flavor names
 
 | Name | Reserved for |
 |---|---|
 | `general` | Default. With `--flavor general`, every flavor-tagged block is stripped. |
-| `pinn` | Physics-Informed Neural Networks (DeepXDE-shaped libraries). Future. |
-| `cli` | Command-line tools (Click / Typer / argparse-shaped). Future. |
-| `lib` | Plain libraries (no CLI, no web service). Future. |
-| `monorepo` | Monorepos with multiple language packages. Future. |
+| `pinn` | Physics-Informed Neural Networks (DeepXDE-shaped libraries). Keeps PINN backend and workflow blocks. |
+| `cli` | Command-line tools (Click / Typer / argparse-shaped). Keeps command execution and invocation blocks. |
+| `lib` | Plain libraries (no CLI, no web service). Keeps public API and integration blocks. |
+| `monorepo` | Monorepos with multiple language packages. Keeps package-boundary blocks. |
 
-## How to add a new flavor section (future)
+Blocks currently shipped:
+
+| Flavor | Template | Section | Semantics |
+|---|---|---|---|
+| `pinn` | `developer_guide.md` | §6 Backend / platform abstraction | Backend interface, selection, AD APIs, and backend test matrix. |
+| `pinn` | `user_guide.md` | §3.1 Physics-informed workflow | Backend selection, AD support, limitations, and reproducible example. |
+| `cli` | `developer_guide.md` | §4.2 Command-line execution path | Executable-to-dispatch trace, command contract, and configuration precedence. |
+| `cli` | `user_guide.md` | §2.1 Command-line invocation | Version check, commands, exit codes, completion, and scripting. |
+| `lib` | `developer_guide.md` | §5.1 Public API contract | Supported imports, stability, internal namespaces, and deprecation policy. |
+| `lib` | `user_guide.md` | §4.1 Library integration | Minimal integration, state guarantees, and compatibility expectations. |
+| `monorepo` | `developer_guide.md` | §3.1 Package boundaries | Package manifests, ownership, entry points, dependencies, and orchestration. |
+
+The scaffolder's `choices=` list is authoritative. A block whose name is not
+selected is always stripped, including blocks reserved for future flavors.
+
+## How to add a flavor section
 
 In any of the 5 core templates, wrap the flavor-specific prose in a `<!-- flavor: FLAVOR_NAME -->` ... `<!-- /flavor: FLAVOR_NAME -->` pair:
 
@@ -34,8 +57,10 @@ The `<!-- /flavor: FLAVOR_NAME -->` close marker is required; without it the str
 
 ## When this file changes
 
-If you add a new flavor to the reserved table above, also:
+If you add or remove a flavor, also:
 - Add the new `<!-- flavor: FLAVOR_NAME -->` blocks to the relevant templates.
-- Add a row to `references/doc_outlines.md` documenting the new flavor.
 - Update `scripts/scaffold_docs.py` argparse to add the new `--flavor` choice.
-- Update SKILL.md to mention the new flag (currently no mention; the scaffolder signature is `--assess` / `--audience` only).
+- Update the reserved-name and shipped-block tables above.
+- Update the `--flavor` description in `SKILL.md` and `README.md`.
+- Extend `scripts/smoke.py` so every flavor still produces a distinct,
+  strict-mode pristine `developer_guide.md`.
