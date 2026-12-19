@@ -18,7 +18,7 @@
 | Documentation quality | {{DOCS_SCORE}} | {{DOCS_EVIDENCE}} |
 | Test/example presence | {{TEST_EXAMPLE_SCORE}} | {{TEST_EXAMPLE_EVIDENCE}} |
 
-> TODO(doc-miner): if any hard veto from `references/suitability_signals.md` fires, replace this whole section with a "Skip — and why" paragraph per that file's template, and mark the verdict in §5.
+If any hard veto from `references/suitability_signals.md` fires, replace this whole section with a "Skip — and why" paragraph per that file's template, and mark the verdict in §5.
 
 ## 2. Audience
 

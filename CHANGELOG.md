@@ -57,7 +57,7 @@ The v1.4.0 release closes the spec's three original phases and adds two follow-u
 - **Follow-ups wired in:** `--flavor {general,pinn,cli,lib,monorepo}` scaffolder flag; `--guides-dir PATH` smoke flag (closes Phase 2 R3); `--lang {bilingual,en,zh}` flag (closes spec §7.2).
 - **Production readiness:** `Makefile` (5 targets); `CHANGELOG.md` (this file); `scripts/check_resources.py` (SKILL.md Resources drift detector).
 - **Validation:** end-to-end runs against `tiangolo/fastapi` and `pallets/flask` both pass (`make validate` exits 0; `smoke.py --strict --guides-dir` exits 0 against both scaffolded outputs).
-- **Shipped under MIT, no third-party dependencies.** Install it by copying the directory to `.codebuddy/skills/repo-doc-miner/` (project-scoped) or `~/.codebuddy/skills/repo-doc-miner/` (user-scoped); the scripts are pure stdlib and require no package installation.
+- **Shipped under MIT, no third-party dependencies.** Install it by copying the directory to `.codebuddy/skills/repo-doc-miner/` or `.claude/skills/repo-doc-miner/` (project-scoped), or to `~/.codebuddy/skills/repo-doc-miner/` or `~/.claude/skills/repo-doc-miner/` (user-scoped); the scripts are pure stdlib and require no package installation.
 
 ## [1.3.0] — 2026-10-11
 

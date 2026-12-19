@@ -53,7 +53,7 @@ graph LR
 - **(entity name)** (`(kind)`) — `(repo-relative path)`
   - Responsibility: (one-line summary of what this module does)
   - References: (entities this one points to, in `gen_topology.py` terminology)
-  - > TODO(doc-miner): (any unresolved gap)
+  - Unresolved gap: add a `TODO(doc-miner)` directive here when evidence is missing
 
 ### (module name, e.g. `assets`)
 
