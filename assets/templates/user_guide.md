@@ -93,6 +93,8 @@ Version-compatibility expectations: {{LIB_COMPATIBILITY_EXPECTATIONS}}.
 {{CORE_OBJECT_DIAGRAM}}
 ```
 
+<!-- flavor: pinn -->
+
 ## 6. Geometry / domain definition
 
 {{GEOMETRY_SECTION}}
@@ -148,6 +150,8 @@ Key options: `{{OPT_OPTIONS}}`.
 
 {{UQ_NARRATIVE}}
 
+<!-- /flavor: pinn -->
+
 ## 15. Persistence
 
 ```python
@@ -160,9 +164,13 @@ Key options: `{{OPT_OPTIONS}}`.
 {{VIZ_SNIPPET}}
 ```
 
+<!-- flavor: pinn -->
+
 ## 17. Parallel training
 
 {{PARALLEL_SECTION}}
+
+<!-- /flavor: pinn -->
 
 ## 18. Troubleshooting
 
@@ -203,6 +211,8 @@ Domain jargon this project uses, in plain language, mapped to the code that defi
 | {{PITFALL_1}} | {{PITFALL_1_TRUTH}} |
 | {{PITFALL_2}} | {{PITFALL_2_TRUTH}} |
 
+<!-- flavor: pinn -->
+
 ## 22. Minimal runnable templates
 
 ### 22.1 Forward problem
@@ -216,6 +226,8 @@ Domain jargon this project uses, in plain language, mapped to the code that defi
 ```python
 {{INVERSE_EXAMPLE}}
 ```
+
+<!-- /flavor: pinn -->
 
 ## 23. Further reading
 

@@ -120,6 +120,8 @@ The material below is specific to PINN / DeepXDE-shaped libraries with multiple 
 - Backend-specific test matrix: `{{PINN_BACKEND_TEST_PATH}}`.
 <!-- /flavor: pinn -->
 
+<!-- flavor: pinn -->
+
 ## 7. Data & domain layer
 
 {{DATA_LAYER_NARRATIVE}}
@@ -181,6 +183,8 @@ Base class lifecycle: {{CALLBACK_LIFECYCLE}}.
 ## 14. Parallel / distributed training
 
 {{PARALLEL_NARRATIVE}}
+
+<!-- /flavor: pinn -->
 
 ## 15. Contribution SOPs & debugging
 
