@@ -323,12 +323,22 @@ Out of scope for Phase 4 (owned elsewhere or future work): runtime sequence diag
 
 ### 9.3 Open Decisions
 
-| Decision | Owner | Where to decide |
-|---|---|---|
-| `<angle-bracket>` slot fate (delete vs. keep) | user | Phase 3 brainstorm |
-| Default audience when none detectable | user | Phase 1 implementation |
-| Hard veto "archived repo" detection mechanism | user | Phase 1 implementation (manual vs. web fetch) |
-| Should `Phase -1` be a real Phase or sub-step of Phase 0? | user | Phase 1 implementation |
+Resolved (marked in the 2026-12-26 maintenance pass; kept here so the trail is visible):
+
+| Decision | Resolution |
+|---|---|
+| `<angle-bracket>` slot fate (delete vs. keep) | Deleted. Phase 3 C11 removed the legacy slots; all shipped templates are slot-free. |
+| Default audience when none detectable | `--audience NAME` flag + the `_OR_NONE` suffix convention (Phase -1). The `audience_profiling.md` `_OR_NONE` suffix-doc wording update remains deferred (below). |
+| Hard veto "archived repo" detection mechanism | Manual on-disk signals (`ARCHIVED.md`, README banners, `git log` vitality); the rubric explicitly does not query GitHub/GitLab APIs (`references/suitability_signals.md`). |
+| Should `Phase -1` be a real Phase or sub-step of Phase 0? | Real, opt-in phase. SKILL.md documents "eight phases (Phase -1, then Phase 0–6)". |
+
+Deferred to v4+:
+
+| Item | Reason |
+|---|---|
+| `--lang` H2 translations | Templates don't carry parallel Chinese H2s; adding them is a v4+ effort. |
+| `<br/>` exemption documentation in `topology.md` §1 | Format-exemption semantics need their own decision. |
+| `references/audience_profiling.md` `_OR_NONE` suffix-doc update | Phase 1 B2-6 follow-up. |
 
 ---
 
@@ -353,3 +363,4 @@ Each phase ends with a smoke test, a docs update (CHANGELOG-style entry in AGENT
 | 2026-11-26 | persona review session | Added Phase 4 — Persona Coverage (§8); old §8/§9 renumbered to §9/§10; user approved |
 | 2026-11-26 | persona review session | Workflow Variants (Full/Lite/Progressive, §6.1 C12) pulled forward and landed ahead of Phase 2 |
 | 2026-11-28 | post-merge cleanup | SDD line merged into main (PR #3). §9 subsections renumbered 8.1/8.2/8.3 → 9.1/9.2/9.3 (collateral of the §8 Persona Coverage insertion); 27 stale `§8.3 Open Decisions` references updated to `§9.3`; `CHANGELOG.md` gains a `[3.0.0]` entry aligning it with the `SKILL.md` frontmatter version |
+| 2026-12-26 | maintenance session | §9.3 Open Decisions table rewritten: 4 decisions marked resolved, 3 v4+ deferred items listed (the table previously showed them as open). |
