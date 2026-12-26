@@ -232,6 +232,8 @@ def _is_pristine_scaffold(path: Path, text: str) -> bool:
                 rendered = scaffold_docs._rewrite_h1(
                     flavored, language, project_name
                 )
+                if language != "bilingual":
+                    rendered = scaffold_docs._rewrite_h2(rendered, language)
                 if rendered == text:
                     return True
     return False
@@ -495,6 +497,37 @@ def _language_heading_self_check() -> int:
     return failures
 
 
+def _h2_rewrite_self_check() -> int:
+    """Prove the bilingual-H2 convention rewrites and English passes through."""
+    cases = [
+        ("## 19. Glossary / 术语表", "en", "## 19. Glossary"),
+        ("## 19. Glossary / 术语表", "zh", "## 19. 术语表"),
+        ("## 3. Choosing a backend / runtime", "zh",
+         "## 3. Choosing a backend / runtime"),
+        ("## 6. Backend / platform abstraction / 后端与平台抽象", "en",
+         "## 6. Backend / platform abstraction"),
+        ("## Chapter 2 · Domain / input space basics / 领域与输入空间基础",
+         "en", "## Chapter 2 · Domain / input space basics"),
+        ("## Chapter 2 · Domain / input space basics / 领域与输入空间基础",
+         "zh", "## Chapter 2 · 领域与输入空间基础"),
+        ("- Chapter 2 — Repository tour / 仓库导览", "zh",
+         "- Chapter 2 — 仓库导览"),
+        ("## Persona routing / 你是谁,从哪开始", "zh", "## 你是谁,从哪开始"),
+        ("### 18.1 Error triage / 报错急救", "zh", "### 18.1 报错急救"),
+    ]
+    failures = 0
+    for text, lang, expected in cases:
+        got = scaffold_docs._rewrite_h2(text, lang)
+        ok = got == expected
+        failures += 0 if ok else 1
+        _print(
+            f"self-check: H2 bilingual rewrite lang={lang} {text!r}",
+            ok,
+            "" if ok else f"expected {expected!r}, got {got!r}",
+        )
+    return failures
+
+
 def _flavor_output_self_check() -> int:
     """Prove every flavor is observable and remains a pristine draft."""
     failures = 0
@@ -714,6 +747,7 @@ def main(argv: list[str] | None = None) -> int:
     failures += _pristine_combination_self_check()
     failures += _flavor_output_self_check()
     failures += _language_heading_self_check()
+    failures += _h2_rewrite_self_check()
     failures += _safe_smoke(write=not args.check_only, keep_tmp=args.keep_tmp,
                             strict=args.strict, guides_dir=args.guides_dir)
     print()

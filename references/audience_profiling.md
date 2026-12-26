@@ -48,3 +48,4 @@ The agent writes a 2-line summary at `assess.md` §2:
 **Primary audience:** the chosen bucket — one-sentence rationale citing the signal
 **Secondary audience (if any):** the chosen bucket — one-sentence rationale
 ```
+Suffix conventions in the template slots: a `_OR_NONE` slot (e.g. `{{SECONDARY_AUDIENCE_OR_NONE}}`) may legitimately have no value. When the signal is absent, fill the slot with the literal word `None` (matching `references/doc_outlines.md`'s placeholder conventions).

@@ -89,15 +89,9 @@ No test framework exists — do not add one. Verification is manual and command-
 2. `rg "TODO\(doc-miner\)"` sweep over generated output — every remaining hit must be a known gap listed in the handover or the trailing cleanup marker.
 3. Phase 5 spot-checks: 5 random snippets vs. real source signatures; every module named in the developer guide exists; the 2–3 most important topology edges verified against real manifests; Markdown/Mermaid renders.
 
-## Deferred work (v4+)
+## Completed optimization plan
 
-The optimization plan is fully landed (v3.1.0, 2026-12-19). Three items remain deferred and are tracked in the spec's `§9.3 Open Decisions` table (`docs/superpowers/specs/2026-10-11-repodocminer-optimization-design.md`):
-
-- `--lang` H2 translations (templates don't yet carry parallel Chinese H2s)
-- `<br/>` exemption documentation in `topology.md` §1
-- `references/audience_profiling.md` `_OR_NONE` suffix-doc update
-
-The plan still fixes hard constraints in force: stdlib-only, byte-identical scaffolder output when the new flags are off, no phase renumbering, additive template sections only.
+The optimization plan is fully landed (v3.2.0, 2026-12-19, plus the 2026-12-26 v3.3 line). The three items previously deferred to v4+ — `--lang` H2 translations, the `<br/>` exemption documentation, and the `_OR_NONE` suffix documentation — all landed in the v3.3 line; the spec's `§9.3` table now records them as resolved. Hard constraints in force: stdlib-only, no phase renumbering, additive template sections only.
 
 ## Repo-state notes
 

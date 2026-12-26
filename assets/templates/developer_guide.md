@@ -6,7 +6,7 @@
 
 ---
 
-## 1. Project positioning & scope
+## 1. Project positioning & scope / 项目定位与范围
 
 {{ONE_PARAGRAPH_POSITIONING}}
 
@@ -15,7 +15,7 @@ Headline capabilities:
 - {{HEADLINE_CAPABILITY_2}}
 - {{HEADLINE_CAPABILITY_3}}
 
-## 2. Metadata snapshot
+## 2. Metadata snapshot / 元数据快照
 
 - Package name: `{{PKG_NAME}}`
 - License: `{{LICENSE}}`
@@ -26,7 +26,7 @@ Headline capabilities:
 - Latest release / tag: `{{LATEST_RELEASE_OR_TODO}}`
 - Last commit: {{LAST_COMMIT_DATE_OR_TODO}} (vitality signal)
 
-## 3. Repository layout
+## 3. Repository layout / 仓库布局
 
 ```
 {{REPO_TREE_ANNOTATED}}
@@ -45,7 +45,7 @@ Cross-package dependency policy: {{MONOREPO_DEPENDENCY_POLICY}}.
 
 Shared build / release orchestration: `{{MONOREPO_ORCHESTRATION_PATH}}`.
 <!-- /flavor: monorepo -->
-## 4. Runtime architecture overview
+## 4. Runtime architecture overview / 运行时架构总览
 
 ```
 {{ASCII_ARCHITECTURE_DIAGRAM}}
@@ -80,7 +80,7 @@ Trace one invocation from the installed executable to the implementation:
 
 Configuration precedence (flags, environment, config file, defaults): {{CLI_CONFIG_PRECEDENCE}}.
 <!-- /flavor: cli -->
-## 5. Top-level namespace
+## 5. Top-level namespace / 顶层命名空间
 
 | Alias | Real module |
 | --- | --- |
@@ -103,7 +103,7 @@ Internal-only namespaces: {{LIB_INTERNAL_NAMESPACES}}.
 
 Compatibility / deprecation policy: {{LIB_DEPRECATION_POLICY}}.
 <!-- /flavor: lib -->
-## 6. Backend / platform abstraction
+## 6. Backend / platform abstraction / 后端与平台抽象
 
 > Skip this section if the project has no multi-backend indirection.
 
@@ -122,7 +122,7 @@ The material below is specific to PINN / DeepXDE-shaped libraries with multiple 
 
 <!-- flavor: pinn -->
 
-## 7. Data & domain layer
+## 7. Data & domain layer / 数据与领域层
 
 {{DATA_LAYER_NARRATIVE}}
 
@@ -132,13 +132,13 @@ Full `__all__` of `{{DATA_PKG_PATH}}`:
 {{DATA_ALL_LIST}}
 ```
 
-## 8. Automatic differentiation / computation core
+## 8. Automatic differentiation / computation core / 自动微分与计算核心
 
 {{AD_NARRATIVE}}
 
 Public API: `{{AD_PUBLIC_API_PATHS}}`.
 
-## 9. Networks / models catalog
+## 9. Networks / models catalog / 网络与模型目录
 
 | Class | Path | Constructor signature |
 | --- | --- | --- |
@@ -146,7 +146,7 @@ Public API: `{{AD_PUBLIC_API_PATHS}}`.
 | `{{NET_2}}` | `{{NET_2_PATH}}` | `{{NET_2_SIG}}` |
 | ... | ... | ... |
 
-## 10. Optimizers & schedulers
+## 10. Optimizers & schedulers / 优化器与调度器
 
 - Available optimizer names: {{OPT_NAMES}}.
 - LR-decay matrix per backend:
@@ -156,7 +156,7 @@ Public API: `{{AD_PUBLIC_API_PATHS}}`.
 | `{{BACKEND_1}}` | {{DECAYS_1}} |
 | `{{BACKEND_2}}` | {{DECAYS_2}} |
 
-## 11. Training main loop
+## 11. Training main loop / 训练主循环
 
 Step-by-step narrative of `{{MODEL_PATH}}::{{MODEL_CLASS}}`:
 
@@ -166,7 +166,7 @@ Step-by-step narrative of `{{MODEL_PATH}}::{{MODEL_CLASS}}`:
 4. `predict` — {{PREDICT_NARRATIVE}}
 5. `save` / `restore` — {{PERSIST_NARRATIVE}}
 
-## 12. Callback / hook system
+## 12. Callback / hook system / 回调与钩子系统
 
 Base class lifecycle: {{CALLBACK_LIFECYCLE}}.
 
@@ -175,18 +175,18 @@ Base class lifecycle: {{CALLBACK_LIFECYCLE}}.
 | `{{CB_1}}` | `{{CB_1_TRIGGER}}` | {{CB_1_USE}} |
 | `{{CB_2}}` | `{{CB_2_TRIGGER}}` | {{CB_2_USE}} |
 
-## 13. Loss & metric registries
+## 13. Loss & metric registries / 损失与指标注册表
 
 - Loss registry file: `{{LOSS_PATH}}`. Identifiers: {{LOSS_IDS}}.
 - Metric registry file: `{{METRICS_PATH}}`. Identifiers: {{METRIC_IDS}}.
 
-## 14. Parallel / distributed training
+## 14. Parallel / distributed training / 并行与分布式训练
 
 {{PARALLEL_NARRATIVE}}
 
 <!-- /flavor: pinn -->
 
-## 15. Contribution SOPs & debugging
+## 15. Contribution SOPs & debugging / 贡献流程与调试
 
 ### 15.1 Dev environment
 
@@ -207,7 +207,7 @@ Base class lifecycle: {{CALLBACK_LIFECYCLE}}.
 | `{{ERR_1}}` | {{ERR_1_FIX}} |
 | `{{ERR_2}}` | {{ERR_2_FIX}} |
 
-## 16. Test map
+## 16. Test map / 测试地图
 
 - Layout: `{{TEST_DIR_LAYOUT}}` — unit vs. integration vs. e2e split.
 - Run everything: `{{TEST_RUN_ALL_CMD}}`.
@@ -215,14 +215,14 @@ Base class lifecycle: {{CALLBACK_LIFECYCLE}}.
 - Coverage: `{{TEST_COVERAGE_CMD_OR_TODO}}`.
 - CI gates: `{{CI_WORKFLOW_PATH}}` runs {{CI_GATES}}.
 
-## 17. Release & compatibility policy
+## 17. Release & compatibility policy / 发布与兼容性策略
 
 - Versioning scheme: {{VERSION_SCHEME}} (source: `{{VERSION_SOURCE_FILE}}`).
 - Changelog: `{{CHANGELOG_PATH_OR_TODO}}`.
 - Breaking-change policy: {{BREAKING_POLICY_OR_TODO}}.
 - Supported-version matrix: {{SUPPORT_MATRIX_OR_TODO}}.
 
-## 18. Dependency risk surface
+## 18. Dependency risk surface / 依赖风险面
 
 | Dependency | Version constraint | License | Risk notes |
 | --- | --- | --- | --- |
@@ -231,7 +231,7 @@ Base class lifecycle: {{CALLBACK_LIFECYCLE}}.
 
 > Risk notes cover: unmaintained/deprecated upstream, license incompatibility, pinned ceilings, known CVEs. Write `n/a — clean` when nothing applies.
 
-## 19. Quality & debt signals
+## 19. Quality & debt signals / 质量与债务信号
 
 - `TODO` / `FIXME` hotspots (top modules by count): {{TODO_HOTSPOTS}}.
 - Known dead code or deprecation debt: {{DEBT_NOTES_OR_TODO}}.
@@ -239,7 +239,7 @@ Base class lifecycle: {{CALLBACK_LIFECYCLE}}.
 
 ---
 
-## References
+## References / 参考资料
 
 - Main paper / canonical citation: {{CITATION_OR_TODO}}
 - Online docs: {{DOCS_URL_OR_TODO}}

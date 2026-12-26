@@ -4,9 +4,9 @@
 
 ---
 
-## 1. Structural Topology
+## 1. Structural Topology / 结构拓扑
 
-> Top-level structure: each subgraph is a top-level module; nodes are the entities it contains, color-coded by kind. Node ids are derived from the repo-relative path (`sanitize_id`), and the label is the entity name and kind joined by a `<br/>` line break. Build/vendor directories (`.git`, `node_modules`, `dist`, `.github`, `*.egg-info`, …) are skipped.
+> Top-level structure: each subgraph is a top-level module; nodes are the entities it contains, color-coded by kind. Node ids are derived from the repo-relative path (`sanitize_id`), and the label is the entity name and kind joined by a `<br/>` line break. Build/vendor directories (`.git`, `node_modules`, `dist`, `.github`, `*.egg-info`, …) are skipped. The `<br/>` inside Mermaid node labels is the single sanctioned exception to the no-raw-HTML rule for generated docs.
 
 ```mermaid
 graph TD
@@ -21,7 +21,7 @@ graph TD
     end
 ```
 
-## 2. Dependency Edges
+## 2. Dependency Edges / 依赖边
 
 > Solid arrows = `uses`; dotted arrows = `source → copy` (a single source of truth synced into copies), labeled `synced`. The `source → copy` edges are the most important — they reveal duplication that flat file scanning would misinterpret. Edge order is sorted by `(src, dst, kind)`, so re-running the script yields a stable diff.
 
@@ -36,7 +36,7 @@ graph LR
 | (source file path) → (copy file path) | (sync mechanism, e.g. `sync-agent-skills.py` or `system.file:`) | (script/field to confirm) |
 | (source entity) → (target entity) | (relationship) | (how to confirm) |
 
-## 3. Entity Inventory
+## 3. Entity Inventory / 实体清单
 
 > Emitted by the script as `| Kind | Count | Example locations |`, counting distinct entities per kind.
 
@@ -44,7 +44,7 @@ graph LR
 | --- | --- | --- |
 | (kind, e.g. `module`, `script`, `py-package`) | (count) | (comma-separated paths from `gen_topology.py`) |
 
-## 4. Module Deep-Dive Scaffold
+## 4. Module Deep-Dive Scaffold / 模块深潜骨架
 
 > Filled during Phase 2 (module deep-dive), walking modules **along the edges above**, highest complexity first.
 
