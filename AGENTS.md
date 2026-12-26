@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-`repo-doc-miner` is a **CodeBuddy / Claude-Code compatible Skill** (v3.2.0) — not a library or application. It is a prompt-and-tooling package that mines a **target** Git repository and generates a coordinated five-file Markdown doc set into that target's `docs/guides/` (an optional sixth file, `assess.md`, is added when Phase -1 is enabled).
+`repo-doc-miner` is a **CodeBuddy / Claude-Code compatible Skill** (v3.3.0) — not a library or application. It is a prompt-and-tooling package that mines a **target** Git repository and generates a coordinated five-file Markdown doc set into that target's `docs/guides/` (an optional sixth file, `assess.md`, is added when Phase -1 is enabled).
 
 `SKILL.md` is the entry point: an agent auto-discovers it via frontmatter (`name`, `description`, `version`) and follows its eight-phase workflow (Phase -1, then Phase 0–6; Phase -1 is opt-in). There is no runtime API, no package manifest, no build, and no test suite. The only executable surface is four stdlib-only Python scripts (plus `scripts/_env.sh` and a `Makefile` wrapping the smoke battery) that **write files into the target repo**.
 
