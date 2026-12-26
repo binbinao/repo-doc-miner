@@ -2,7 +2,7 @@
 
 All notable changes to `repo-doc-miner` are documented in this file. Versions follow [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [3.3.0] — 2026-12-26
 
 ### Added
 
