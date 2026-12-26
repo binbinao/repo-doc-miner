@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this repo is
 
-`repo-doc-miner` is a **Skill package** (v3.1.0) — not a library or application. It mines a *target* Git repository and generates a five-file Markdown doc set into that target's `docs/guides/`: `topology.md` (Mermaid structure map — the primary deliverable), `developer_guide.md`, `user_guide.md`, `tutorial.md`, and a `README.md` navigation hub.
+`repo-doc-miner` is a **Skill package** (v3.2.0) — not a library or application. It mines a *target* Git repository and generates a five-file Markdown doc set into that target's `docs/guides/`: `topology.md` (Mermaid structure map — the primary deliverable), `developer_guide.md`, `user_guide.md`, `tutorial.md`, and a `README.md` navigation hub.
 
 `SKILL.md` is the entry point (eight-phase workflow: opt-in Phase -1, then Phase 0–6). There is no runtime, no package manifest, no build, no linter, no test framework. The only executable code is four stdlib-only Python scripts plus `scripts/_env.sh` (with a `Makefile` wrapping the smoke battery).
 
