@@ -2,11 +2,12 @@
 
 > TODO(doc-miner): no remaining `{{...}}` placeholders before publishing. The `{{PROJECT_NAME}}` slot is filled by the scaffolder; every other `{{...}}` slot below is for the writing agent to fill from the Phase 2 evidence scratch note.
 
-> Ten chapters, progressively deeper. Every chapter is anchored in at least one real script under `examples/`.
+> Each chapter is anchored in at least one real script under `examples/`. Chapters 2–10 are PINN/ML-shaped and are stripped unless the doc set was scaffolded with `--flavor pinn`.
 
 ## Table of contents
 
 - Chapter 1 — Environment setup & Hello example
+<!-- flavor: pinn -->
 - Chapter 2 — Domain / input space basics
 - Chapter 3 — Constraints: soft vs. hard
 - Chapter 4 — Time-dependent problem
@@ -16,6 +17,7 @@
 - Chapter 8 — Operator learning
 - Chapter 9 — Acceleration
 - Chapter 10 — Mastery
+<!-- /flavor: pinn -->
 
 ---
 
@@ -44,6 +46,8 @@ Expected result: {{HELLO_EXPECTED}}.
 **Exercise** — {{HELLO_EXERCISE}}.
 
 ---
+
+<!-- flavor: pinn -->
 
 ## Chapter 2 · Domain / input space basics
 
@@ -166,6 +170,8 @@ Pick any of the following extension points and implement a small patch:
 **Exercise** — {{CH10_EXERCISE}}.
 
 ---
+
+<!-- /flavor: pinn -->
 
 ## After this tutorial
 

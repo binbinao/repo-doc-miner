@@ -4,6 +4,11 @@ All notable changes to `repo-doc-miner` are documented in this file. Versions fo
 
 ## [Unreleased]
 
+### Changed
+
+- PINN-shaped template sections are now `<!-- flavor: pinn -->` blocks and appear only under `--flavor pinn`: `developer_guide.md` §7–§14, `user_guide.md` §6–§14 + §17 + §22, `tutorial.md` chapters 2–10 (body + ToC entries). The default `--flavor general` output therefore loses these sections — an intentional break of the v3.1.0 byte-identical default. Non-PINN flavors keep the flavor-neutral skeleton (developer guide §1–§6 + §15–§19; user guide §1–§5 + §15–§16 + §18–§21 + §23; tutorial Chapter 1 only).
+- `assets/templates/_flavor_strip.md` shipped-block table, `references/doc_outlines.md` flavor annotations, `SKILL.md` `--flavor` description, and the DeepXDE-flavored examples in `references/writing_style.md` synced to match.
+
 ### Fixed
 
 - `scaffold_docs.py --assess` with a missing `assets/templates/assess.md` now exits 1 (was: error to stderr, exit 0), aligning with the other missing-template paths.

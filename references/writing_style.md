@@ -19,14 +19,14 @@
 When referencing a symbol in prose, use the canonical form `path/relative/to/repo.py::Symbol` the first time it appears in a document. Subsequent mentions may drop the path.
 
 Examples:
-- First mention: ``The training loop is implemented in `deepxde/model.py::Model.train`.``
+- First mention: ``The training loop is implemented in `src/training/loop.py::run_epoch`.``
 - Later mentions: ``During `Model.train` the callbacks fire in this order ...``
 
 ## Code snippets
 
 - Use fenced code blocks with the correct language tag (`python`, `bash`, `rust`, …).
 - Keep snippets ≤ 30 lines; elide non-essential parts with `# ...` and a comment indicating what was removed.
-- Preserve the original repo's import style (e.g. `import deepxde as dde`).
+- Preserve the original repo's import style (e.g. keep `from .core import Engine` as-is instead of a rewritten equivalent).
 - Never invent function names or parameters. If unsure, verify against the source file (`grep`/read the module) before committing.
 
 ## Tables
