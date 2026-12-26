@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 `repo-doc-miner` is a **Skill package** (v3.1.0) — not a library or application. It mines a *target* Git repository and generates a five-file Markdown doc set into that target's `docs/guides/`: `topology.md` (Mermaid structure map — the primary deliverable), `developer_guide.md`, `user_guide.md`, `tutorial.md`, and a `README.md` navigation hub.
 
-`SKILL.md` is the entry point (Phase 0–6 workflow). There is no runtime, no package manifest, no build, no linter, no test framework. The only executable code is two stdlib-only Python scripts in `scripts/`.
+`SKILL.md` is the entry point (eight-phase workflow: opt-in Phase -1, then Phase 0–6). There is no runtime, no package manifest, no build, no linter, no test framework. The only executable code is four stdlib-only Python scripts plus `scripts/_env.sh` (with a `Makefile` wrapping the smoke battery).
 
 `AGENTS.md` (repo root) is the deeper companion to this file — full code-convention catalog, template contracts, verification gates, and the "Known inconsistencies to not propagate" + "Fixes already landed" ledgers. Consult it before extending either script or the templates.
 
@@ -21,16 +21,19 @@ The only real commands (run from this repo root):
 ```bash
 # Phase 1 — mine a target repo (--out defaults to <repo-root>/docs/guides/topology.md)
 python3 scripts/gen_topology.py <repo-root> --project-name "<DisplayName>" \
-    [--max-edges 200] [--max-entities 500] [--diff] [--diff-markdown <PATH>]
+    [--max-edges 200] [--max-entities 500] [--dry-run] [--summary] \
+    [--diff] [--diff-markdown <PATH>]
 
 # Phase 4 — scaffold the five doc skeletons (skips existing files; --force overwrites all five)
-python3 scripts/scaffold_docs.py <repo-root> --project-name "<DisplayName>" [--out docs/guides] [--force]
+python3 scripts/scaffold_docs.py <repo-root> --project-name "<DisplayName>" \
+    [--out docs/guides] [--force] [--assess] [--audience NAME] \
+    [--flavor {general,pinn,cli,lib,monorepo}] [--lang {bilingual,en,zh}]
 
 # Phase 5 — open-gap sweep (requires rg on PATH)
 rg "TODO\(doc-miner\)" <repo-root>/docs/guides
 ```
 
-Exit codes: `gen_topology.py` → `0` ok / `1` bad repo root, unreadable tree, or invalid cap flag / `2` cannot write the output or `--diff-markdown` target. `scaffold_docs.py` → `0` ok (written and/or skipped) / `1` bad repo root or missing templates.
+Exit codes: `gen_topology.py` → `0` ok / `1` bad repo root, unreadable tree, or invalid cap flag / `2` cannot write the output or `--diff-markdown` target. `scaffold_docs.py` → `0` ok (written and/or skipped) / `1` bad repo root, missing templates directory or `_audience_block.md`, unreadable audience block, or `--assess` with a missing `assess.md` template.
 
 Safe smoke test (never run against this package):
 
@@ -42,12 +45,21 @@ find "$tmp/docs/guides" -name '*.md' | sort
 rm -rf "$tmp"
 ```
 
+One-command equivalents (Makefile):
+
+```bash
+make test          # = make smoke: scripts/smoke.py full battery
+make smoke-strict  # scripts/smoke.py --strict (publish gate)
+make validate      # smoke + smoke-strict
+```
+
 ## Architecture
 
 Files in, files out — nothing imports anything across files; **all coupling is by path string and filename contract**:
 
 ```
-SKILL.md (manifest + Phase 0–6 workflow)
+SKILL.md (manifest + Phase -1..6 workflow)
+ ├─ Phase -1 [opt-in] references/{suitability_signals,audience_profiling,reading_path_suggestions}.md ──> <target>/docs/guides/assess.md (only with --assess)
  ├─ Phase 1  scripts/gen_topology.py ──> <target>/docs/guides/topology.md (then refined by hand)
  ├─ Phase 2  references/evidence_checklist.md + topology_method.md ──> scratch note (not a deliverable)
  ├─ Phase 3  references/doc_outlines.md ──> per-document content plan
@@ -71,20 +83,21 @@ Doc-prose law (`references/writing_style.md`, applies to everything this skill g
 
 ## Testing & QA
 
-No test framework exists — do not add one. Verification is manual and command-driven:
+No test framework exists — do not add one. Verification is manual and command-driven. The smoke battery is codified in `scripts/smoke.py`; run `make test` or `make smoke-strict` from the repo root instead of reproducing it by hand:
 
 1. Smoke-test both scripts in a throwaway repo (block above). Assert: a second `gen_topology.py` run is byte-identical; the scaffolder without `--force` prints `skipped (exists)` for `topology.md` and leaves it byte-identical; with `--force` it rewrites all five files and no `{{PROJECT_NAME}}` remains.
 2. `rg "TODO\(doc-miner\)"` sweep over generated output — every remaining hit must be a known gap listed in the handover or the trailing cleanup marker.
 3. Phase 5 spot-checks: 5 random snippets vs. real source signatures; every module named in the developer guide exists; the 2–3 most important topology edges verified against real manifests; Markdown/Mermaid renders.
 
-## Ongoing work — planned but NOT implemented
+## Deferred work (v4+)
 
-The three-phase optimization recorded under `docs/superpowers/` is **spec + plan only** (as of 2026-11-26: 0 of 52 plan checkboxes done):
+The optimization plan is fully landed (v3.1.0, 2026-12-19). Three items remain deferred and are tracked in the spec's `§9.3 Open Decisions` table (`docs/superpowers/specs/2026-10-11-repodocminer-optimization-design.md`):
 
-- Spec: `docs/superpowers/specs/2026-10-11-repodocminer-optimization-design.md` (Phase 1 = Pre-Mining Assessment, Phase 2 = reliability/operability, Phase 3 = generalization/polish)
-- Plan: `docs/superpowers/plans/2026-10-11-phase1-pre-mining-assessment.md` — adds a Phase -1 (`assess.md` deliverable, `--assess` / `--audience` scaffolder flags, three new `references/` rubric files, two new templates)
+- `--lang` H2 translations (templates don't yet carry parallel Chinese H2s)
+- `<br/>` exemption documentation in `topology.md` §1
+- `references/audience_profiling.md` `_OR_NONE` suffix-doc update
 
-Read the plan before proposing or implementing any of this; it fixes hard constraints (stdlib-only, byte-identical scaffolder output when the new flags are off, no phase renumbering, additive template sections only).
+The plan still fixes hard constraints in force: stdlib-only, byte-identical scaffolder output when the new flags are off, no phase renumbering, additive template sections only.
 
 ## Repo-state notes
 
@@ -92,3 +105,20 @@ Read the plan before proposing or implementing any of this; it fixes hard constr
 - `.omp/` and `.worktrees/` are gitignored tooling directories, not part of the skill; `.omp/` is also skipped by the topology miner's ignore list.
 - Installation is directory-copy into `.codebuddy/skills/repo-doc-miner/`; no Claude Code install path is documented despite the "Claude-Code compatible" claim.
 - License: MIT © 2026 binbinao — the notice must travel with copies (templates included) in all substantial portions.
+## Agent skills
+
+### Issue tracker
+
+Issues 存放在 GitHub Issues（binbinao/repo-doc-miner），通过 `gh` CLI 读写。See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+五个 canonical triage roles 使用默认 label 字符串（needs-triage / needs-info / ready-for-agent / ready-for-human / wontfix）。See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context：repo 根 `GLOSSARY.md` + `docs/adr/`，由 `/domain-modeling` 懒创建。See `docs/agents/domain.md`.
+
+### 中文输出
+
+使用简体中文交流时，表达应自然、直接。普通叙述使用完整中文；专用概念首次出现时可附英文，后文沿用一致的中文称呼。产品名、命令、代码标识符和配置值保持原样。提问、任务和状态汇报应清楚说明实际行动与结果，不逐字直译英文，不堆砌术语。涉及状态、条件和操作时，保持含义准确。

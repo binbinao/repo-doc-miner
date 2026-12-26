@@ -2,6 +2,15 @@
 
 All notable changes to `repo-doc-miner` are documented in this file. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- `scaffold_docs.py --assess` with a missing `assets/templates/assess.md` now exits 1 (was: error to stderr, exit 0), aligning with the other missing-template paths.
+- `scripts/check_resources.py` no longer excludes `scripts/smoke.py` from the disk scan — `SKILL.md` lists it under `## Resources`, restoring the zero-INFO drift report.
+- `CLAUDE.md` stale sections rewritten to match v3.1.0: the "Ongoing work — planned but NOT implemented" section (which claimed the plan was 0/52 done) is replaced by a v4+ deferred-work pointer; `## Commands` now documents `--assess`/`--audience`/`--flavor`/`--lang` and `--dry-run`/`--summary`; the script inventory is corrected.
+- Spec §9.3 Open Decisions rewritten: 4 decisions marked resolved, 3 v4+ deferred items listed explicitly.
+
 ## [3.1.0] — 2026-12-19
 
 Completes the `--lang` and `--flavor` scaffolder contracts that shipped as partial implementations in the v3 line, and makes their template output genuinely flavor-specific.

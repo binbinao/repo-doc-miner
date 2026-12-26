@@ -36,7 +36,8 @@ Usage
 Exit codes
 ----------
     0  success (files written and/or skipped)
-    1  repo root does not exist, or the templates directory is missing
+    1  repo root does not exist, the templates directory is missing,
+       or --assess is set and the assess.md template is missing
 """
 
 from __future__ import annotations
@@ -219,9 +220,9 @@ def materialize(
         assess_src = templates_dir / "assess.md"
         assess_dst = out_dir / "assess.md"
         if not assess_src.is_file():
-            print(f"  error: --assess requested but {assess_src} is missing",
-                  file=sys.stderr)
-            return written, skipped
+            raise FileNotFoundError(
+                f"--assess requested but {assess_src} is missing"
+            )
         if assess_dst.exists() and not force:
             skipped.append("assess.md")
             print(f"  skipped (exists): {assess_dst}")
@@ -333,11 +334,15 @@ def main(argv: list[str] | None = None) -> int:
     print(f"Scaffolding docs for project '{args.project_name}'")
     print(f"  templates: {templates_dir}")
     print(f"  output:    {out_dir}")
-    written, skipped = materialize(templates_dir, out_dir, args.project_name,
-                                   args.force, write_assess=args.assess,
-                                   audience_prefix=audience_prefix,
-                                   keep_flavor=args.flavor,
-                                   lang=args.lang)
+    try:
+        written, skipped = materialize(templates_dir, out_dir,
+                                       args.project_name, args.force,
+                                       write_assess=args.assess,
+                                       audience_prefix=audience_prefix,
+                                       keep_flavor=args.flavor, lang=args.lang)
+    except FileNotFoundError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
     print(f"Done. {len(written)} written, {len(skipped)} skipped.")
     if args.assess:
         assess_status = ("written" if "assess.md" in written

@@ -32,7 +32,6 @@ ROOT = HERE.parent
 # Files to exclude from the disk-side scan (not user-facing assets).
 EXCLUDE = {
     "__pycache__",
-    "smoke.py",  # not in SKILL.md Resources; the smoke battery is a dev tool
 }
 VERSION_RE = re.compile(r"^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$")
 
