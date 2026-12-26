@@ -2,7 +2,7 @@
 
 > TODO(doc-miner): no remaining `{{...}}` placeholders before publishing. The `{{PROJECT_NAME}}` slot is filled by the scaffolder; every other `{{...}}` slot below is for the writing agent to fill from the Phase 2 evidence scratch note.
 
-> Each chapter is anchored in at least one real script under `examples/`. Chapters 2–10 are PINN/ML-shaped and are stripped unless the doc set was scaffolded with `--flavor pinn`.
+> Each chapter is anchored in at least one real script or command session under `examples/`. Chapters 2+ are flavor-specific: `pinn` gets the ten-chapter ML path, `cli`/`lib`/`monorepo` each get their own four-chapter path.
 
 ## Table of contents
 
@@ -18,6 +18,24 @@
 - Chapter 9 — Acceleration
 - Chapter 10 — Mastery
 <!-- /flavor: pinn -->
+<!-- flavor: cli -->
+- Chapter 2 — First command & help system
+- Chapter 3 — Common workflows
+- Chapter 4 — Configuration & scripting
+- Chapter 5 — Extending & automating
+<!-- /flavor: cli -->
+<!-- flavor: lib -->
+- Chapter 2 — First import & minimal use
+- Chapter 3 — Core objects & lifecycle
+- Chapter 4 — Errors & edge cases
+- Chapter 5 — Extending & integrating
+<!-- /flavor: lib -->
+<!-- flavor: monorepo -->
+- Chapter 2 — Repository tour
+- Chapter 3 — Building & running locally
+- Chapter 4 — Cross-package workflows
+- Chapter 5 — Contributing across packages
+<!-- /flavor: monorepo -->
 
 ---
 
@@ -172,6 +190,174 @@ Pick any of the following extension points and implement a small patch:
 ---
 
 <!-- /flavor: pinn -->
+
+<!-- flavor: cli -->
+## Chapter 2 · First command & help system
+
+{{CLI_CH2_NARRATIVE}}
+
+Representative session (adapted from `{{CLI_CH2_EXAMPLE_PATH}}`):
+
+```bash
+{{CLI_CH2_CODE}}
+```
+
+**Exercise** — {{CLI_CH2_EXERCISE}}.
+
+---
+
+## Chapter 3 · Common workflows
+
+{{CLI_CH3_NARRATIVE}}
+
+Representative session (adapted from `{{CLI_CH3_EXAMPLE_PATH}}`):
+
+```bash
+{{CLI_CH3_CODE}}
+```
+
+**Exercise** — {{CLI_CH3_EXERCISE}}.
+
+---
+
+## Chapter 4 · Configuration & scripting
+
+{{CLI_CH4_NARRATIVE}}
+
+Representative session (adapted from `{{CLI_CH4_EXAMPLE_PATH}}`):
+
+```bash
+{{CLI_CH4_CODE}}
+```
+
+**Exercise** — {{CLI_CH4_EXERCISE}}.
+
+---
+
+## Chapter 5 · Extending & automating
+
+{{CLI_CH5_NARRATIVE}}
+
+Representative session (adapted from `{{CLI_CH5_EXAMPLE_PATH}}`):
+
+```bash
+{{CLI_CH5_CODE}}
+```
+
+**Exercise** — {{CLI_CH5_EXERCISE}}.
+<!-- /flavor: cli -->
+
+<!-- flavor: lib -->
+## Chapter 2 · First import & minimal use
+
+{{LIB_CH2_NARRATIVE}}
+
+Representative example (adapted from `{{LIB_CH2_EXAMPLE_PATH}}`):
+
+```python
+{{LIB_CH2_CODE}}
+```
+
+**Exercise** — {{LIB_CH2_EXERCISE}}.
+
+---
+
+## Chapter 3 · Core objects & lifecycle
+
+{{LIB_CH3_NARRATIVE}}
+
+Representative example (adapted from `{{LIB_CH3_EXAMPLE_PATH}}`):
+
+```python
+{{LIB_CH3_CODE}}
+```
+
+**Exercise** — {{LIB_CH3_EXERCISE}}.
+
+---
+
+## Chapter 4 · Errors & edge cases
+
+{{LIB_CH4_NARRATIVE}}
+
+Representative example (adapted from `{{LIB_CH4_EXAMPLE_PATH}}`):
+
+```python
+{{LIB_CH4_CODE}}
+```
+
+**Exercise** — {{LIB_CH4_EXERCISE}}.
+
+---
+
+## Chapter 5 · Extending & integrating
+
+{{LIB_CH5_NARRATIVE}}
+
+Representative example (adapted from `{{LIB_CH5_EXAMPLE_PATH}}`):
+
+```python
+{{LIB_CH5_CODE}}
+```
+
+**Exercise** — {{LIB_CH5_EXERCISE}}.
+<!-- /flavor: lib -->
+
+<!-- flavor: monorepo -->
+## Chapter 2 · Repository tour
+
+{{MONOREPO_CH2_NARRATIVE}}
+
+Representative session (adapted from `{{MONOREPO_CH2_EXAMPLE_PATH}}`):
+
+```bash
+{{MONOREPO_CH2_CODE}}
+```
+
+**Exercise** — {{MONOREPO_CH2_EXERCISE}}.
+
+---
+
+## Chapter 3 · Building & running locally
+
+{{MONOREPO_CH3_NARRATIVE}}
+
+Representative session (adapted from `{{MONOREPO_CH3_EXAMPLE_PATH}}`):
+
+```bash
+{{MONOREPO_CH3_CODE}}
+```
+
+**Exercise** — {{MONOREPO_CH3_EXERCISE}}.
+
+---
+
+## Chapter 4 · Cross-package workflows
+
+{{MONOREPO_CH4_NARRATIVE}}
+
+Representative session (adapted from `{{MONOREPO_CH4_EXAMPLE_PATH}}`):
+
+```bash
+{{MONOREPO_CH4_CODE}}
+```
+
+**Exercise** — {{MONOREPO_CH4_EXERCISE}}.
+
+---
+
+## Chapter 5 · Contributing across packages
+
+{{MONOREPO_CH5_NARRATIVE}}
+
+Representative session (adapted from `{{MONOREPO_CH5_EXAMPLE_PATH}}`):
+
+```bash
+{{MONOREPO_CH5_CODE}}
+```
+
+**Exercise** — {{MONOREPO_CH5_EXERCISE}}.
+<!-- /flavor: monorepo -->
 
 ## After this tutorial
 

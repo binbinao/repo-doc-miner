@@ -81,7 +81,25 @@ Grounding rules:
 8. Operator learning — data-driven and physics-informed variants. *(pinn)*
 9. Advanced acceleration — mixed precision, forward-mode AD, ZCS / caching tricks, multi-GPU. *(pinn)*
 10. Mastery path — custom callbacks, custom networks, custom constraints, custom loss, (optional) custom backend.
-Chapters 2–10 (body and Table-of-contents entries) ship inside a `<!-- flavor: pinn -->` block; the flavor-neutral tutorial is Chapter 1 only.
+Chapters 2+ (body and Table-of-contents entries) ship inside `<!-- flavor: … -->` blocks and materialize only for their flavor; the flavor-neutral tutorial is Chapter 1 only. The `cli`/`lib`/`monorepo` chapter sets:
+
+`--flavor cli` (chapters 2–5):
+2. First command & help system — invocation, help/usage output, version check.
+3. Common workflows — the 3–5 commands users run daily, pipes, exit codes.
+4. Configuration & scripting — precedence (flags > env > config file), shell completion, non-interactive use.
+5. Extending & automating — plugins/recipes, CI automation, machine-readable output.
+
+`--flavor lib` (chapters 2–5):
+2. First import & minimal use — install, smallest import + call sequence.
+3. Core objects & lifecycle — construct → configure → run → teardown.
+4. Errors & edge cases — exception hierarchy, recovery paths, logging.
+5. Extending & integrating — implementing interfaces/callbacks, version compatibility.
+
+`--flavor monorepo` (chapters 2–5):
+2. Repository tour — package map, what lives where.
+3. Building & running locally — per-package and orchestrated build/run commands.
+4. Cross-package workflows — dependency policy, versioning, integration testing.
+5. Contributing across packages — PR flow, adding or changing a package.
 
 Grounding rules:
 - Every chapter MUST reference at least one real script in `examples/` (relative path).

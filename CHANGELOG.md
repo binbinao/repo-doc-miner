@@ -2,6 +2,13 @@
 
 All notable changes to `repo-doc-miner` are documented in this file. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- `tutorial.md` gains flavor-specific chapter sets: `cli` (chapters 2–5: first command, common workflows, configuration & scripting, extending & automating), `lib` (chapters 2–5: first import, core objects & lifecycle, errors & edge cases, extending & integrating), and `monorepo` (chapters 2–5: repository tour, building & running locally, cross-package workflows, contributing across packages). Chapters ship as `<!-- flavor: … -->` blocks (body + ToC entries), so non-PINN repos no longer get a one-chapter tutorial.
+- `references/doc_outlines.md` tutorial section, `_flavor_strip.md` shipped-block table, and the `SKILL.md` `--flavor` span description synced to match.
+
 ## [3.2.0] — 2026-12-26
 
 ### Changed
