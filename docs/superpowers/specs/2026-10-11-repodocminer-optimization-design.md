@@ -332,13 +332,13 @@ Resolved (marked in the 2026-12-26 maintenance pass; kept here so the trail is v
 | Hard veto "archived repo" detection mechanism | Manual on-disk signals (`ARCHIVED.md`, README banners, `git log` vitality); the rubric explicitly does not query GitHub/GitLab APIs (`references/suitability_signals.md`). |
 | Should `Phase -1` be a real Phase or sub-step of Phase 0? | Real, opt-in phase. SKILL.md documents "eight phases (Phase -1, then Phase 0–6)". |
 
-Deferred to v4+:
+Resolved in the 2026-12-26 v3.3 line (previously deferred to v4+):
 
-| Item | Reason |
+| Item | Resolution |
 |---|---|
-| `--lang` H2 translations | Templates don't carry parallel Chinese H2s; adding them is a v4+ effort. |
-| `<br/>` exemption documentation in `topology.md` §1 | Format-exemption semantics need their own decision. |
-| `references/audience_profiling.md` `_OR_NONE` suffix-doc update | Phase 1 B2-6 follow-up. |
+| `--lang` H2 translations | Bilingual-H2 convention: every H2+ heading in the five core templates + `assess.md` is `## N. English / 中文`; `--lang en`/`zh` rewrites headings and tutorial ToC entries via CJK detection in `scaffold_docs.py::_rewrite_h2`. `gen_topology.py` gained its own `--lang` flag. |
+| `<br/>` exemption documentation in `topology.md` §1 | Rule documented in `references/writing_style.md` (§ HTML & raw markup): `<br/>` is allowed only inside Mermaid node labels; noted in `topology.md` §1. |
+| `references/audience_profiling.md` `_OR_NONE` suffix-doc update | `_OR_NONE` suffix documented in `audience_profiling.md`'s Output-format section (fill with the literal word `None` when absent). |
 
 ---
 

@@ -147,6 +147,59 @@ def _rewrite_h1(text: str, lang: str, project_name: str) -> str:
     return text
 
 
+_CJK_RE = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]")
+
+
+def _has_cjk(text: str) -> bool:
+    """True when ``text`` contains at least one CJK ideograph."""
+    return _CJK_RE.search(text) is not None
+
+
+# Bilingual-heading convention (H2 and deeper): `## N. English / 中文`, with
+# the Chinese half on the right of the LAST ` / `. Lines whose right half has
+# no CJK are left untouched, so pure-English headings that contain ` / ` in
+# their own text (e.g. `## 3. Choosing a backend / runtime`) pass through.
+_HEADING_MARK_RE = re.compile(r"^(#{1,6}\s+)")
+_TOC_ENTRY_RE = re.compile(r"^\s*-\s*Chapter\s+\d+\s*[—–-]\s+")
+_HEADING_NUM_RE = re.compile(r"^(?:\d+(?:\.\d+)*\.?\s+|Chapter\s+\d+\s*·\s+)?")
+
+
+def _rewrite_h2(text: str, lang: str) -> str:
+    """Rewrite bilingual H2+ headings and tutorial ToC entries for ``lang``.
+
+    Only heading lines (``#{1,6} ``) and tutorial ToC lines (``- Chapter N —
+    ...``) whose right half after the last `` / `` contains CJK are touched.
+    For ``en`` the English left half is kept; for ``zh`` the left half's
+    heading markers and numbering prefix (``## 19. ``, ``## Chapter 2 · ``,
+    ``- Chapter 2 — ``) are preserved and joined to the Chinese half.
+    ``bilingual`` is a no-op; callers only invoke this for ``en``/``zh``.
+    """
+    if lang == "bilingual":
+        return text
+    lines = text.split("\n")
+    for i, line in enumerate(lines):
+        idx = line.rfind(" / ")
+        if idx == -1 or not _has_cjk(line[idx + 3 :]):
+            continue
+        is_heading = _HEADING_MARK_RE.match(line) is not None
+        is_toc = _TOC_ENTRY_RE.match(line) is not None
+        if not (is_heading or is_toc):
+            continue
+        left, right = line[:idx], line[idx + 3 :]
+        if lang == "en":
+            lines[i] = left
+        else:
+            num = ""
+            if is_heading:
+                body = line[len(_HEADING_MARK_RE.match(line).group(0)) :]
+                num = _HEADING_NUM_RE.match(body)
+                num = num.group(0) if num else ""
+            prefix = _HEADING_MARK_RE.match(line).group(0) + num if is_heading \
+                else _TOC_ENTRY_RE.match(line).group(0)
+            lines[i] = prefix + right
+    return "\n".join(lines)
+
+
 def locate_templates_dir() -> Path:
     """Resolve the templates directory relative to this script's location."""
     here = Path(__file__).resolve().parent
@@ -212,6 +265,7 @@ def materialize(
             text = audience_prefix + text
         text = _strip_flavors(text, keep_flavor)
         text = _rewrite_h1(text, lang, project_name)
+        text = _rewrite_h2(text, lang)
         dst.write_text(text, encoding="utf-8")
         written.append(name)
         print(f"  wrote {dst}")
@@ -234,6 +288,7 @@ def materialize(
                 text = audience_prefix + text
             text = _strip_flavors(text, keep_flavor)
             text = _rewrite_h1(text, lang, project_name)
+            text = _rewrite_h2(text, lang)
             assess_dst.write_text(text, encoding="utf-8")
             written.append("assess.md")
             print(f"  wrote {assess_dst}")
@@ -293,12 +348,12 @@ def main(argv: list[str] | None = None) -> int:
         "--lang",
         default="bilingual",
         choices=["bilingual", "en", "zh"],
-        help=("Pick the H1 heading language for the 5 core templates and "
+        help=("Pick the H1/H2 heading language for the 5 core templates and "
               "the optional assess.md. Default: 'bilingual' (leave template "
-              "H1s unchanged). "
-              "'en' drops the Chinese half; 'zh' drops the English subtitle. "
-              "H2 sections are always in English (the templates don't yet "
-              "carry parallel Chinese H2s); this flag is intentionally narrow."),
+              "headings unchanged). 'en' drops the Chinese half; 'zh' keeps "
+              "the Chinese half (with the heading numbering prefix). "
+              "H2+ bilingual headings follow `## N. English / 中文`; "
+              "pure-English headings are never rewritten."),
     )
     args = parser.parse_args(argv)
 

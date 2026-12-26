@@ -3,7 +3,7 @@
 > Produced by `repo-doc-miner` **Phase -1 · Pre-Mining Assessment**. Generated **before** any topology or document is written. Read this first; if the verdict is "skip", stop here.
 > Generated: {{ASSESS_DATE_OR_TODO}} · Target: `{{REPO_PATH}}`
 
-## 1. Suitability
+## 1. Suitability / 适用性
 
 **Score:** {{SUITABILITY_SCORE}} ({{SUITABILITY_BAND}})
 
@@ -20,27 +20,27 @@
 
 If any hard veto from `references/suitability_signals.md` fires, replace this whole section with a "Skip — and why" paragraph per that file's template, and mark the verdict in §5.
 
-## 2. Audience
+## 2. Audience / 受众
 
 **Primary audience:** {{PRIMARY_AUDIENCE}} — {{PRIMARY_AUDIENCE_RATIONALE}}
 **Secondary audience (if any):** {{SECONDARY_AUDIENCE_OR_NONE}} — {{SECONDARY_AUDIENCE_RATIONALE_OR_NONE}}
 
 > Detection rubric: `references/audience_profiling.md`.
 
-## 3. Where to start reading
+## 3. Where to start reading / 从哪里开始读
 
 **Entry file:** `{{ENTRY_FILE_RELATIVE}}`
 **Jump list:** {{ENTRY_JUMP_LIST}}
 
 > Matrix source: `references/reading_path_suggestions.md`.
 
-## 4. Reading suggestions
+## 4. Reading suggestions / 阅读建议
 
 1. {{READING_SUGGESTION_1}}
 2. {{READING_SUGGESTION_2}}
 3. {{READING_SUGGESTION_3}}
 
-## 5. Verdict
+## 5. Verdict / 结论
 
 {{VERDICT_PARAGRAPH}}
 

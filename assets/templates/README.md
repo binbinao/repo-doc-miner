@@ -15,7 +15,7 @@ This folder contains **up to six** coordinated files derived from mining the {{P
 > Upstream project: {{PROJECT_HOMEPAGE_OR_TODO}}
 > Official docs: {{DOCS_URL_OR_TODO}}
 
-## How these documents were produced
+## How these documents were produced / 这些文档如何生成
 
 - Based on direct reading of `{{SOURCE_PACKAGE_PATH}}/`, `examples/`, and existing `docs/` material.
 - Every claim is grounded in a concrete source path; unresolved facts are marked with `> TODO(doc-miner): ...`.
@@ -31,7 +31,7 @@ This folder contains **up to six** coordinated files derived from mining the {{P
 
 > Not sure which one you are? Read `user_guide.md` §1 — its one-sentence pitch will tell you quickly.
 
-## Reading order suggestions
+## Reading order suggestions / 阅读顺序建议
 
 Read `assess.md` first, then pick the audience bucket that matches you (entry files follow the Phase -1 reading-path matrix, High band):
 

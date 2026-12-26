@@ -6,7 +6,7 @@
 
 ---
 
-## 1. What {{PROJECT_NAME}} can do
+## 1. What {{PROJECT_NAME}} can do / {{PROJECT_NAME}} 能做什么
 
 - {{CAPABILITY_1}}
 - {{CAPABILITY_2}}
@@ -19,7 +19,7 @@ In one sentence: {{ONE_SENTENCE_PITCH}}.
 - {{NON_GOAL_1}}
 - {{NON_GOAL_2}}
 
-## 2. Installation
+## 2. Installation / 安装
 
 {{INSTALL_MATRIX}}
 
@@ -44,7 +44,7 @@ Exit codes users can act on: {{CLI_USER_EXIT_CODES}}.
 
 Shell completion and non-interactive usage: {{CLI_COMPLETION_AND_SCRIPTING}}.
 <!-- /flavor: cli -->
-## 3. Choosing a backend / runtime
+## 3. Choosing a backend / runtime / 选择后端与运行时
 
 > Delete this section if the project has no multi-backend support.
 
@@ -61,7 +61,7 @@ For each supported numerical backend, record the backend selection command and t
 
 Minimum reproducible PINN example: `{{PINN_EXAMPLE_PATH}}`.
 <!-- /flavor: pinn -->
-## 4. Global configuration
+## 4. Global configuration / 全局配置
 
 ```python
 {{CONFIG_SNIPPET}}
@@ -87,7 +87,7 @@ Thread-safety / global-state guarantees: {{LIB_STATE_GUARANTEES}}.
 
 Version-compatibility expectations: {{LIB_COMPATIBILITY_EXPECTATIONS}}.
 <!-- /flavor: lib -->
-## 5. Core-object map
+## 5. Core-object map / 核心对象地图
 
 ```
 {{CORE_OBJECT_DIAGRAM}}
@@ -95,30 +95,30 @@ Version-compatibility expectations: {{LIB_COMPATIBILITY_EXPECTATIONS}}.
 
 <!-- flavor: pinn -->
 
-## 6. Geometry / domain definition
+## 6. Geometry / domain definition / 几何与域定义
 
 {{GEOMETRY_SECTION}}
 
-## 7. Boundary / initial conditions
+## 7. Boundary / initial conditions / 边界与初始条件
 
 ```python
 {{ICBC_SIGNATURES}}
 ```
 
-## 8. Data objects
+## 8. Data objects / 数据对象
 
 | Class | When to use |
 | --- | --- |
 | `{{DATA_1}}` | {{DATA_1_USE}} |
 | `{{DATA_2}}` | {{DATA_2_USE}} |
 
-## 9. PDE residual / constraint authoring
+## 9. PDE residual / constraint authoring / PDE 残差与约束编写
 
 ```python
 {{AD_SNIPPET}}
 ```
 
-## 10. Networks
+## 10. Networks / 网络
 
 ```python
 {{NET_SNIPPET}}
@@ -126,7 +126,7 @@ Version-compatibility expectations: {{LIB_COMPATIBILITY_EXPECTATIONS}}.
 
 Built-ins: {{NET_CATALOG}}.
 
-## 11. Training
+## 11. Training / 训练
 
 ```python
 {{TRAIN_SNIPPET}}
@@ -134,7 +134,7 @@ Built-ins: {{NET_CATALOG}}.
 
 Key options: `{{OPT_OPTIONS}}`.
 
-## 12. Inverse problems
+## 12. Inverse problems / 反问题
 
 {{INVERSE_NARRATIVE}}
 
@@ -142,23 +142,23 @@ Key options: `{{OPT_OPTIONS}}`.
 {{INVERSE_SNIPPET}}
 ```
 
-## 13. Operator learning
+## 13. Operator learning / 算子学习
 
 {{OPERATOR_NARRATIVE}}
 
-## 14. Uncertainty quantification & multifidelity
+## 14. Uncertainty quantification & multifidelity / 不确定性量化与多保真
 
 {{UQ_NARRATIVE}}
 
 <!-- /flavor: pinn -->
 
-## 15. Persistence
+## 15. Persistence / 持久化
 
 ```python
 {{PERSIST_SNIPPET}}
 ```
 
-## 16. Visualization & post-processing
+## 16. Visualization & post-processing / 可视化与后处理
 
 ```python
 {{VIZ_SNIPPET}}
@@ -166,13 +166,13 @@ Key options: `{{OPT_OPTIONS}}`.
 
 <!-- flavor: pinn -->
 
-## 17. Parallel training
+## 17. Parallel training / 并行训练
 
 {{PARALLEL_SECTION}}
 
 <!-- /flavor: pinn -->
 
-## 18. Troubleshooting
+## 18. Troubleshooting / 故障排查
 
 | Symptom | Suggestion |
 | --- | --- |
@@ -213,7 +213,7 @@ Domain jargon this project uses, in plain language, mapped to the code that defi
 
 <!-- flavor: pinn -->
 
-## 22. Minimal runnable templates
+## 22. Minimal runnable templates / 最小可运行模板
 
 ### 22.1 Forward problem
 
@@ -229,7 +229,7 @@ Domain jargon this project uses, in plain language, mapped to the code that defi
 
 <!-- /flavor: pinn -->
 
-## 23. Further reading
+## 23. Further reading / 延伸阅读
 
 - Developer guide: [`developer_guide.md`](./developer_guide.md)
 - Tutorial: [`tutorial.md`](./tutorial.md)

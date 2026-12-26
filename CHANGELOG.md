@@ -6,6 +6,9 @@ All notable changes to `repo-doc-miner` are documented in this file. Versions fo
 
 ### Added
 
+- `--lang` now rewrites H2+ headings, not just H1s. Every H2+ heading in the five core templates + `assess.md` follows the bilingual `## N. English / 中文` convention; `scaffold_docs.py::_rewrite_h2` rewrites headings and tutorial ToC entries for `--lang en`/`zh` via CJK detection, so pure-English headings with internal ` / ` (e.g. `## 3. Choosing a backend / runtime`) pass through untouched. `gen_topology.py` gains its own `--lang {bilingual,en,zh}` flag (default `bilingual`) so Phase-1 topology output matches Phase-4 heading language.
+- The `<br/>` exemption is now documented: `references/writing_style.md` gains an "HTML & raw markup" section (the only sanctioned raw-HTML construct is `<br/>` inside Mermaid node labels), and `topology.md` §1 notes the exemption.
+- `references/audience_profiling.md` documents the `_OR_NONE` placeholder suffix (fill with the literal word `None` when the signal is absent), matching `assess.md`'s `{{SECONDARY_AUDIENCE_OR_NONE}}` usage.
 - `tutorial.md` gains flavor-specific chapter sets: `cli` (chapters 2–5: first command, common workflows, configuration & scripting, extending & automating), `lib` (chapters 2–5: first import, core objects & lifecycle, errors & edge cases, extending & integrating), and `monorepo` (chapters 2–5: repository tour, building & running locally, cross-package workflows, contributing across packages). Chapters ship as `<!-- flavor: … -->` blocks (body + ToC entries), so non-PINN repos no longer get a one-chapter tutorial.
 - `references/doc_outlines.md` tutorial section, `_flavor_strip.md` shipped-block table, and the `SKILL.md` `--flavor` span description synced to match.
 

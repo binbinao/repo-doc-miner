@@ -4,42 +4,42 @@
 
 > Each chapter is anchored in at least one real script or command session under `examples/`. Chapters 2+ are flavor-specific: `pinn` gets the ten-chapter ML path, `cli`/`lib`/`monorepo` each get their own four-chapter path.
 
-## Table of contents
+## Table of contents / 目录
 
-- Chapter 1 — Environment setup & Hello example
+- Chapter 1 — Environment setup & Hello example / 环境搭建与 Hello 示例
 <!-- flavor: pinn -->
-- Chapter 2 — Domain / input space basics
-- Chapter 3 — Constraints: soft vs. hard
-- Chapter 4 — Time-dependent problem
-- Chapter 5 — Convergence techniques
-- Chapter 6 — Inverse problems
-- Chapter 7 — Complex geometry / high-dim / multiscale / fractional
-- Chapter 8 — Operator learning
-- Chapter 9 — Acceleration
-- Chapter 10 — Mastery
+- Chapter 2 — Domain / input space basics / 领域与输入空间基础
+- Chapter 3 — Constraints: soft vs. hard / 约束：软约束与硬约束
+- Chapter 4 — Time-dependent problem / 时间相关问题
+- Chapter 5 — Convergence techniques / 收敛技巧
+- Chapter 6 — Inverse problems / 反问题
+- Chapter 7 — Complex geometry / high-dim / multiscale / fractional / 复杂几何与高维、多尺度、分数阶
+- Chapter 8 — Operator learning / 算子学习
+- Chapter 9 — Acceleration / 加速技术
+- Chapter 10 — Mastery / 精通之路
 <!-- /flavor: pinn -->
 <!-- flavor: cli -->
-- Chapter 2 — First command & help system
-- Chapter 3 — Common workflows
-- Chapter 4 — Configuration & scripting
-- Chapter 5 — Extending & automating
+- Chapter 2 — First command & help system / 第一个命令与帮助系统
+- Chapter 3 — Common workflows / 常用工作流
+- Chapter 4 — Configuration & scripting / 配置与脚本化
+- Chapter 5 — Extending & automating / 扩展与自动化
 <!-- /flavor: cli -->
 <!-- flavor: lib -->
-- Chapter 2 — First import & minimal use
-- Chapter 3 — Core objects & lifecycle
-- Chapter 4 — Errors & edge cases
-- Chapter 5 — Extending & integrating
+- Chapter 2 — First import & minimal use / 第一个 import 与最小用法
+- Chapter 3 — Core objects & lifecycle / 核心对象与生命周期
+- Chapter 4 — Errors & edge cases / 错误与边界情况
+- Chapter 5 — Extending & integrating / 扩展与集成
 <!-- /flavor: lib -->
 <!-- flavor: monorepo -->
-- Chapter 2 — Repository tour
-- Chapter 3 — Building & running locally
-- Chapter 4 — Cross-package workflows
-- Chapter 5 — Contributing across packages
+- Chapter 2 — Repository tour / 仓库导览
+- Chapter 3 — Building & running locally / 本地构建与运行
+- Chapter 4 — Cross-package workflows / 跨包工作流
+- Chapter 5 — Contributing across packages / 跨包贡献
 <!-- /flavor: monorepo -->
 
 ---
 
-## Chapter 1 · Environment setup & Hello example
+## Chapter 1 · Environment setup & Hello example / 环境搭建与 Hello 示例
 
 Install:
 
@@ -67,7 +67,7 @@ Expected result: {{HELLO_EXPECTED}}.
 
 <!-- flavor: pinn -->
 
-## Chapter 2 · Domain / input space basics
+## Chapter 2 · Domain / input space basics / 领域与输入空间基础
 
 {{CH2_NARRATIVE}}
 
@@ -77,7 +77,7 @@ Representative example: `{{CH2_EXAMPLE_PATH}}`.
 
 ---
 
-## Chapter 3 · Constraints: soft vs. hard
+## Chapter 3 · Constraints: soft vs. hard / 约束：软约束与硬约束
 
 {{CH3_NARRATIVE}}
 
@@ -85,7 +85,7 @@ Representative example: `{{CH2_EXAMPLE_PATH}}`.
 
 ---
 
-## Chapter 4 · Time-dependent problem
+## Chapter 4 · Time-dependent problem / 时间相关问题
 
 Example: `{{CH4_EXAMPLE_PATH}}`.
 
@@ -99,7 +99,7 @@ Workflow: {{CH4_WORKFLOW}}.
 
 ---
 
-## Chapter 5 · Convergence techniques
+## Chapter 5 · Convergence techniques / 收敛技巧
 
 - Adaptive sampling: {{CH5_ADAPTIVE}}
 - Two-stage optimizer pipeline (Adam → L-BFGS): {{CH5_PIPELINE}}
@@ -111,7 +111,7 @@ Workflow: {{CH4_WORKFLOW}}.
 
 ---
 
-## Chapter 6 · Inverse problems
+## Chapter 6 · Inverse problems / 反问题
 
 Example: `{{CH6_EXAMPLE_PATH}}`.
 
@@ -130,7 +130,7 @@ The five ingredients of an inverse problem in {{PROJECT_NAME}}:
 
 ---
 
-## Chapter 7 · Complex geometry / high-dim / multiscale / fractional
+## Chapter 7 · Complex geometry / high-dim / multiscale / fractional / 复杂几何与高维、多尺度、分数阶
 
 {{CH7_NARRATIVE}}
 
@@ -142,7 +142,7 @@ Pointers into `examples/`:
 
 ---
 
-## Chapter 8 · Operator learning
+## Chapter 8 · Operator learning / 算子学习
 
 ### 8.1 Data-driven
 
@@ -164,7 +164,7 @@ Example: `{{CH8_PI_EXAMPLE_PATH}}`.
 
 ---
 
-## Chapter 9 · Acceleration
+## Chapter 9 · Acceleration / 加速技术
 
 - Mixed precision: {{CH9_MIXED}}
 - Forward-mode AD: {{CH9_FWD}}
@@ -175,7 +175,7 @@ Example: `{{CH8_PI_EXAMPLE_PATH}}`.
 
 ---
 
-## Chapter 10 · Mastery
+## Chapter 10 · Mastery / 精通之路
 
 Pick any of the following extension points and implement a small patch:
 
@@ -192,7 +192,7 @@ Pick any of the following extension points and implement a small patch:
 <!-- /flavor: pinn -->
 
 <!-- flavor: cli -->
-## Chapter 2 · First command & help system
+## Chapter 2 · First command & help system / 第一个命令与帮助系统
 
 {{CLI_CH2_NARRATIVE}}
 
@@ -206,7 +206,7 @@ Representative session (adapted from `{{CLI_CH2_EXAMPLE_PATH}}`):
 
 ---
 
-## Chapter 3 · Common workflows
+## Chapter 3 · Common workflows / 常用工作流
 
 {{CLI_CH3_NARRATIVE}}
 
@@ -220,7 +220,7 @@ Representative session (adapted from `{{CLI_CH3_EXAMPLE_PATH}}`):
 
 ---
 
-## Chapter 4 · Configuration & scripting
+## Chapter 4 · Configuration & scripting / 配置与脚本化
 
 {{CLI_CH4_NARRATIVE}}
 
@@ -234,7 +234,7 @@ Representative session (adapted from `{{CLI_CH4_EXAMPLE_PATH}}`):
 
 ---
 
-## Chapter 5 · Extending & automating
+## Chapter 5 · Extending & automating / 扩展与自动化
 
 {{CLI_CH5_NARRATIVE}}
 
@@ -248,7 +248,7 @@ Representative session (adapted from `{{CLI_CH5_EXAMPLE_PATH}}`):
 <!-- /flavor: cli -->
 
 <!-- flavor: lib -->
-## Chapter 2 · First import & minimal use
+## Chapter 2 · First import & minimal use / 第一个 import 与最小用法
 
 {{LIB_CH2_NARRATIVE}}
 
@@ -262,7 +262,7 @@ Representative example (adapted from `{{LIB_CH2_EXAMPLE_PATH}}`):
 
 ---
 
-## Chapter 3 · Core objects & lifecycle
+## Chapter 3 · Core objects & lifecycle / 核心对象与生命周期
 
 {{LIB_CH3_NARRATIVE}}
 
@@ -276,7 +276,7 @@ Representative example (adapted from `{{LIB_CH3_EXAMPLE_PATH}}`):
 
 ---
 
-## Chapter 4 · Errors & edge cases
+## Chapter 4 · Errors & edge cases / 错误与边界情况
 
 {{LIB_CH4_NARRATIVE}}
 
@@ -290,7 +290,7 @@ Representative example (adapted from `{{LIB_CH4_EXAMPLE_PATH}}`):
 
 ---
 
-## Chapter 5 · Extending & integrating
+## Chapter 5 · Extending & integrating / 扩展与集成
 
 {{LIB_CH5_NARRATIVE}}
 
@@ -304,7 +304,7 @@ Representative example (adapted from `{{LIB_CH5_EXAMPLE_PATH}}`):
 <!-- /flavor: lib -->
 
 <!-- flavor: monorepo -->
-## Chapter 2 · Repository tour
+## Chapter 2 · Repository tour / 仓库导览
 
 {{MONOREPO_CH2_NARRATIVE}}
 
@@ -318,7 +318,7 @@ Representative session (adapted from `{{MONOREPO_CH2_EXAMPLE_PATH}}`):
 
 ---
 
-## Chapter 3 · Building & running locally
+## Chapter 3 · Building & running locally / 本地构建与运行
 
 {{MONOREPO_CH3_NARRATIVE}}
 
@@ -332,7 +332,7 @@ Representative session (adapted from `{{MONOREPO_CH3_EXAMPLE_PATH}}`):
 
 ---
 
-## Chapter 4 · Cross-package workflows
+## Chapter 4 · Cross-package workflows / 跨包工作流
 
 {{MONOREPO_CH4_NARRATIVE}}
 
@@ -346,7 +346,7 @@ Representative session (adapted from `{{MONOREPO_CH4_EXAMPLE_PATH}}`):
 
 ---
 
-## Chapter 5 · Contributing across packages
+## Chapter 5 · Contributing across packages / 跨包贡献
 
 {{MONOREPO_CH5_NARRATIVE}}
 
@@ -359,7 +359,7 @@ Representative session (adapted from `{{MONOREPO_CH5_EXAMPLE_PATH}}`):
 **Exercise** — {{MONOREPO_CH5_EXERCISE}}.
 <!-- /flavor: monorepo -->
 
-## After this tutorial
+## After this tutorial / 教程之后
 
 - Deep source reading: [`developer_guide.md`](./developer_guide.md).
 - API lookup: [`user_guide.md`](./user_guide.md).

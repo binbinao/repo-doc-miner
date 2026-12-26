@@ -44,6 +44,11 @@ Examples:
 - Keep width ≤ 72 characters.
 - Do not use Unicode box-drawing characters heavier than `┌ ┐ └ ┘ ─ │ ├ ┤ ┬ ┴ ┼ ▶ ◀ ▲ ▼`.
 
+## HTML & raw markup
+
+- Plain Markdown everywhere: no raw HTML tags, comments, or entities in generated prose.
+- The single sanctioned exception is `<br/>` **inside Mermaid node labels** (e.g. `gen_topology_py["gen_topology<br/>script"]`), because Mermaid requires it for label line breaks. It must never appear in prose, tables, or ASCII diagrams.
+
 ## TODO markers
 
 Use `> TODO(doc-miner): <short description>` as a blockquote when a piece of evidence was not found.
