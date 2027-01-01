@@ -57,6 +57,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import csv
 import hashlib
 import io
 import re
@@ -243,6 +244,27 @@ def _is_pristine_deck(source: str, text: str) -> bool:
     return False
 
 
+def _is_pristine_manifest(source: str, text: str) -> bool:
+    """Return True if ``text`` is a byte-identical render of the manifest."""
+    try:
+        rows = list(csv.reader(io.StringIO(text)))
+    except csv.Error:
+        return False
+    width = len(scaffold_docs.MANIFEST_COLUMNS)
+    files = {row[0] for row in rows[1:] if len(row) == width and row[0]}
+    if scaffold_docs.MANIFEST_FILE not in files:
+        return False
+    try:
+        rendered = scaffold_docs._render_manifest(
+            source,
+            scaffold_docs.ASSESS_FILE in files,
+            scaffold_docs.DECK_FILE in files,
+        )
+    except csv.Error:
+        return False
+    return rendered == text
+
+
 def _is_pristine_scaffold(path: Path, text: str) -> bool:
     """Return True only for byte-identical current-scaffolder output."""
     template = REPO / "assets" / "templates" / path.name
@@ -252,6 +274,8 @@ def _is_pristine_scaffold(path: Path, text: str) -> bool:
     source = template.read_text(encoding="utf-8")
     if path.name == scaffold_docs.DECK_FILE:
         return _is_pristine_deck(source, text)
+    if path.name == scaffold_docs.MANIFEST_FILE:
+        return _is_pristine_manifest(source, text)
     audience_prefix = ""
     audience_match = re.match(r"<!-- audience: (.+?) -->\n", text)
     if audience_match:
@@ -753,6 +777,101 @@ def _deck_checks(path: Path, strict: bool) -> int:
     return failures
 
 
+def _manifest_checks(path: Path, guides_dir: Path, strict: bool) -> int:
+    """Phase-5 checks for the CSV file manifest."""
+    failures = 0
+    text = path.read_text(encoding="utf-8")
+    try:
+        rows = list(csv.reader(io.StringIO(text), strict=True))
+    except csv.Error as exc:
+        _print(f"{path.name}: parses as CSV", False, str(exc))
+        return 1
+    _print(f"{path.name}: parses as CSV", True)
+
+    header = tuple(rows[0]) if rows else ()
+    header_ok = header == scaffold_docs.MANIFEST_COLUMNS
+    if header_ok:
+        _print(f"{path.name}: header matches expected columns", True)
+    else:
+        _print(
+            f"{path.name}: header matches expected columns",
+            False,
+            f"found {list(header)}",
+        )
+        failures += 1
+
+    width = len(scaffold_docs.MANIFEST_COLUMNS)
+    data = rows[1:]
+    bad_width = [i + 2 for i, row in enumerate(data) if len(row) != width]
+    if bad_width:
+        _print(f"{path.name}: every row has {width} fields", False, f"rows {bad_width}")
+        failures += 1
+    else:
+        _print(f"{path.name}: every row has {width} fields", True)
+
+    files = [row[0].strip() for row in data if len(row) == width and row[0].strip()]
+    duplicates = sorted({name for name in files if files.count(name) > 1})
+    if duplicates:
+        _print(f"{path.name}: file names unique", False, f"duplicate: {duplicates}")
+        failures += 1
+    else:
+        _print(f"{path.name}: file names unique", True)
+
+    expected = {
+        name
+        for name in (
+            *scaffold_docs.TEMPLATE_FILES,
+            scaffold_docs.ASSESS_FILE,
+            scaffold_docs.DECK_FILE,
+            scaffold_docs.MANIFEST_FILE,
+        )
+        if (guides_dir / name).is_file()
+    }
+    actual = set(files)
+    missing = sorted(expected - actual)
+    ghost = sorted(actual - expected)
+    if missing or ghost:
+        detail = []
+        if missing:
+            detail.append(f"missing rows: {missing}")
+        if ghost:
+            detail.append(f"rows for absent files: {ghost}")
+        _print(f"{path.name}: rows match generated files", False, "; ".join(detail))
+        failures += 1
+    else:
+        _print(f"{path.name}: rows match generated files", True)
+
+    pristine = _is_pristine_scaffold(path, text)
+    publish_ready = not pristine and _real_todo_markers(text) == 0
+    found = _placeholder_residue(text)
+    broken = [p for p in found if p in SCAFFOLDER_PLACEHOLDERS]
+    pending = [p for p in found if p not in SCAFFOLDER_PLACEHOLDERS]
+    if broken:
+        _print(f"{path.name}: no leftover placeholders", False, f"scaffolder placeholder survived: {broken}")
+        failures += 1
+    elif strict and pending and publish_ready:
+        _print(f"{path.name}: no leftover placeholders", False, f"found {pending}")
+        failures += 1
+    else:
+        _print(f"{path.name}: no leftover placeholders", True)
+    if pending:
+        state = "untouched scaffold" if pristine else "pending fill-in"
+        print(f"[INFO] {path.name}: {len(pending)} Phase-4 placeholder(s) ({state})")
+        if strict and not pristine and _real_todo_markers(text):
+            print(
+                f"[WARN] {path.name}: skipped {len(pending)} placeholder(s) "
+                "because real TODO(doc-miner) directives mark the file as "
+                "not publish-ready"
+            )
+    todo = _real_todo_markers(text)
+    if todo:
+        print(
+            f"[INFO] {path.name}: {todo} real TODO(doc-miner) directive(s) "
+            "(expected before Phase 4 fill-in)"
+        )
+    return failures
+
+
 def _phase5_checks(guides_dir: Path, *, strict: bool = False) -> int:
     """Mermaid fences closed, no broken `{{...}}` placeholders in shipped
     files, `TODO(doc-miner)` count printed (informational)."""
@@ -823,6 +942,10 @@ def _phase5_checks(guides_dir: Path, *, strict: bool = False) -> int:
     deck = guides_dir / scaffold_docs.DECK_FILE
     if deck.is_file():
         failures += _deck_checks(deck, strict)
+
+    manifest = guides_dir / scaffold_docs.MANIFEST_FILE
+    if manifest.is_file():
+        failures += _manifest_checks(manifest, guides_dir, strict)
 
     return failures
 
@@ -926,6 +1049,141 @@ def _deck_self_checks() -> int:
     return failures
 
 
+def _manifest_self_checks() -> int:
+    """Prove manifest row filtering, pristine detection, and failure cases."""
+    failures = 0
+    templates = scaffold_docs.locate_templates_dir()
+    width = len(scaffold_docs.MANIFEST_COLUMNS)
+    with tempfile.TemporaryDirectory(prefix="rsm-manifest-self-check-") as tmp_dir:
+        root = Path(tmp_dir)
+        for assess, deck in ((False, False), (True, False), (False, True), (True, True)):
+            out_dir = root / f"assess-{int(assess)}-deck-{int(deck)}"
+            with contextlib.redirect_stdout(io.StringIO()):
+                written, skipped = scaffold_docs.materialize(
+                    templates,
+                    out_dir,
+                    "Demo",
+                    force=True,
+                    write_assess=assess,
+                    write_deck=deck,
+                    write_manifest=True,
+                )
+            manifest = out_dir / "manifest.csv"
+            text = manifest.read_text(encoding="utf-8") if manifest.is_file() else ""
+            rows = list(csv.reader(io.StringIO(text))) if text else []
+            files = {row[0] for row in rows[1:] if len(row) == width}
+            expected = set(scaffold_docs.TEMPLATE_FILES) | {scaffold_docs.MANIFEST_FILE}
+            if assess:
+                expected.add(scaffold_docs.ASSESS_FILE)
+            if deck:
+                expected.add(scaffold_docs.DECK_FILE)
+            expected_count = (
+                len(scaffold_docs.TEMPLATE_FILES)
+                + 1
+                + int(assess)
+                + int(deck)
+            )
+            ok = (
+                "manifest.csv" in written
+                and not skipped
+                and len(written) == expected_count
+                and rows
+                and tuple(rows[0]) == scaffold_docs.MANIFEST_COLUMNS
+                and all(len(row) == width for row in rows[1:])
+                and files == expected
+                and _is_pristine_scaffold(manifest, text)
+                and "{{PROJECT_NAME}}" not in text
+            )
+            failures += 0 if ok else 1
+            _print(
+                f"self-check: manifest scaffold assess={assess} deck={deck}",
+                ok,
+                ""
+                if ok
+                else f"written={written}, skipped={skipped}, files={sorted(files)}",
+            )
+
+        lang_dir = root / "invariant"
+        base_dir = root / "invariant-base"
+        with contextlib.redirect_stdout(io.StringIO()):
+            scaffold_docs.materialize(
+                templates,
+                lang_dir,
+                "Demo",
+                force=True,
+                write_manifest=True,
+                lang="zh",
+                audience_name="contributor",
+            )
+            scaffold_docs.materialize(
+                templates,
+                base_dir,
+                "Demo",
+                force=True,
+                write_manifest=True,
+            )
+        ok = (
+            (lang_dir / "manifest.csv").read_text(encoding="utf-8")
+            == (base_dir / "manifest.csv").read_text(encoding="utf-8")
+        )
+        failures += 0 if ok else 1
+        _print("self-check: manifest unaffected by --lang/--audience", ok)
+
+        def run_case(name: str, content: str, *, strict: bool = False) -> tuple[int, str]:
+            case_dir = root / name
+            case_dir.mkdir()
+            for md in base_dir.glob("*.md"):
+                shutil.copy2(md, case_dir / md.name)
+            (case_dir / "manifest.csv").write_text(content, encoding="utf-8")
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                count = _phase5_checks(case_dir, strict=strict)
+            return count, out.getvalue()
+
+        good = (base_dir / "manifest.csv").read_text(encoding="utf-8")
+        count, report = run_case("pristine-strict", good, strict=True)
+        ok = count == 0
+        failures += 0 if ok else 1
+        _print("self-check: pristine manifest passes --strict", ok, "" if ok else f"failures={count}")
+
+        count, report = run_case("malformed", 'file,role\n"unterminated\n', strict=False)
+        ok = count >= 1 and "parses as CSV" in report and "FAIL" in report
+        failures += 0 if ok else 1
+        _print("self-check: malformed manifest fails", ok, "" if ok else f"failures={count}")
+
+        missing = "\n".join(
+            line for line in good.splitlines() if not line.startswith("README.md,")
+        ) + "\n"
+        count, report = run_case("missing-row", missing, strict=False)
+        ok = (
+            count >= 1
+            and "rows match generated files" in report
+            and "README.md" in report
+            and "FAIL" in report
+        )
+        failures += 0 if ok else 1
+        _print("self-check: manifest missing row fails", ok, "" if ok else f"failures={count}")
+
+        ghost = good + "ghost.md,Ghost,Everyone,x,y,z\n"
+        count, report = run_case("ghost-row", ghost, strict=False)
+        ok = count >= 1 and "ghost.md" in report and "rows match generated files" in report
+        failures += 0 if ok else 1
+        _print("self-check: manifest ghost row fails", ok, "" if ok else f"failures={count}")
+
+        duplicate = good + "README.md,Duplicate,Everyone,x,y,z\n"
+        count, report = run_case("duplicate", duplicate, strict=False)
+        ok = count >= 1 and "file names unique" in report and "README.md" in report
+        failures += 0 if ok else 1
+        _print("self-check: manifest duplicate file fails", ok, "" if ok else f"failures={count}")
+
+        edited = good.replace("{{README_CORE_CONTENT}}", "Core overview")
+        count, report = run_case("edited-strict", edited, strict=True)
+        ok = count >= 1 and "{{" in report and "FAIL" in report
+        failures += 0 if ok else 1
+        _print("self-check: edited manifest placeholder fails --strict", ok, "" if ok else f"failures={count}")
+    return failures
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--check-only", action="store_true",
@@ -964,6 +1222,7 @@ def main(argv: list[str] | None = None) -> int:
     failures += _language_heading_self_check()
     failures += _h2_rewrite_self_check()
     failures += _deck_self_checks()
+    failures += _manifest_self_checks()
     failures += _safe_smoke(write=not args.check_only, keep_tmp=args.keep_tmp,
                             strict=args.strict, guides_dir=args.guides_dir)
     print()

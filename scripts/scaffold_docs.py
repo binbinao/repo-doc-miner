@@ -51,6 +51,8 @@ Exit codes
 from __future__ import annotations
 
 import argparse
+import csv
+import io
 import re
 import sys
 from pathlib import Path
@@ -72,6 +74,15 @@ HUB_FILE = "README.md"
 ASSESS_FILE = "assess.md"
 DECK_FILE = "deck.html"
 MANIFEST_FILE = "manifest.csv"
+
+MANIFEST_COLUMNS = (
+    "file",
+    "role",
+    "audience",
+    "core_content",
+    "key_sections",
+    "related_files",
+)
 
 # `<!-- flavor: NAME --> ... <!-- /flavor: NAME -->` blocks. The
 # backreference ensures a close marker must repeat its open marker's name,
@@ -274,6 +285,28 @@ def _render_deck(
     return text
 
 
+def _render_manifest(source: str, write_assess: bool, write_deck: bool) -> str:
+    """Filter the manifest template rows to the deliverables written this run."""
+    rows = list(csv.reader(io.StringIO(source)))
+    if not rows:
+        return ""
+    optional = {
+        ASSESS_FILE: write_assess,
+        DECK_FILE: write_deck,
+    }
+    kept = [rows[0]]
+    for row in rows[1:]:
+        if not row:
+            continue
+        if row[0] in optional and not optional[row[0]]:
+            continue
+        kept.append(row)
+    buf = io.StringIO()
+    writer = csv.writer(buf, lineterminator="\n")
+    writer.writerows(kept)
+    return buf.getvalue()
+
+
 def locate_templates_dir() -> Path:
     """Resolve the templates directory relative to this script's location."""
     here = Path(__file__).resolve().parent
@@ -297,6 +330,7 @@ def materialize(
     lang: str = "bilingual",
     write_deck: bool = False,
     audience_name: str | None = None,
+    write_manifest: bool = False,
 ) -> tuple[list[str], list[str]]:
     """Write the missing templates; return (written, skipped) file names.
 
@@ -391,6 +425,26 @@ def materialize(
             deck_dst.write_text(text, encoding="utf-8")
             written.append(DECK_FILE)
             print(f"  wrote {deck_dst}")
+
+    if write_manifest:
+        manifest_src = templates_dir / MANIFEST_FILE
+        manifest_dst = out_dir / MANIFEST_FILE
+        if not manifest_src.is_file():
+            raise FileNotFoundError(
+                f"--manifest requested but {manifest_src} is missing"
+            )
+        if manifest_dst.exists() and not force:
+            skipped.append(MANIFEST_FILE)
+            print(f"  skipped (exists): {manifest_dst}")
+        else:
+            text = _render_manifest(
+                manifest_src.read_text(encoding="utf-8"),
+                write_assess,
+                write_deck,
+            )
+            manifest_dst.write_text(text, encoding="utf-8")
+            written.append(MANIFEST_FILE)
+            print(f"  wrote {manifest_dst}")
 
     return written, skipped
 
@@ -508,7 +562,8 @@ def main(argv: list[str] | None = None) -> int:
                                        audience_prefix=audience_prefix,
                                        keep_flavor=args.flavor, lang=args.lang,
                                        write_deck=args.deck,
-                                       audience_name=args.audience)
+                                       audience_name=args.audience,
+                                       write_manifest=args.manifest)
     except FileNotFoundError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
@@ -523,6 +578,11 @@ def main(argv: list[str] | None = None) -> int:
                        else "skipped" if DECK_FILE in skipped
                        else "missing template")
         print(f"  {DECK_FILE}: {deck_status}.")
+    if args.manifest:
+        manifest_status = ("written" if MANIFEST_FILE in written
+                           else "skipped" if MANIFEST_FILE in skipped
+                           else "missing template")
+        print(f"  {MANIFEST_FILE}: {manifest_status}.")
     print("Next: fill the {{...}} placeholders per SKILL.md workflow.")
     return 0
 
