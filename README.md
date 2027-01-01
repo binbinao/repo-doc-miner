@@ -77,7 +77,7 @@ Drop the whole folder into your agent's skill directory:
 
 The agent auto-discovers the skill via `SKILL.md`.
 
-`main` is the release branch and carries only the skill package; development docs, plans, and CI live on `dev`.
+`main` is the release branch and carries only the skill package; development happens on the default `dev` branch.
 
 ## Quick Start
 

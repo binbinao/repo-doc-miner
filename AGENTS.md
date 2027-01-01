@@ -98,6 +98,8 @@ tools/release_main.sh --push   # push dev, push release/main-<dev-sha>, open a P
 
 `tools/release_main.sh` builds the `main` tree from the committed `dev` ref via a temporary index; it exits 0 with "already up to date" when the shipped files match. `main` is protected (PR + required `ci` checks), so the script never pushes to `main` directly: merge the release PR after the checks pass (`gh pr merge --merge --delete-branch`). Release tags belong on the merged `main` commit.
 
+The same release can be triggered manually on GitHub: **Actions → "Release main" → Run workflow** on `dev` (or `gh workflow run release.yml --ref dev [-f tag=vX.Y.Z]`). `.github/workflows/release.yml` is dev-only and `workflow_dispatch`-triggered; it rebuilds the release commit, opens the PR into `main`, dispatches CI on the release branch, merges after the required checks pass, and creates the tag + GitHub Release when `tag` equals `v<SKILL.md version>`. The repository's default GitHub branch is `dev`.
+
 ## Code Conventions & Common Patterns
 
 Both scripts follow one identical template — match it exactly when extending:

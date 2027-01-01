@@ -6,7 +6,8 @@ All notable changes to `repo-doc-miner` are documented in this file. Versions fo
 
 ### Changed
 
-- Repository split into `dev` (full repository) and `main` (release package): `main` now ships only `SKILL.md`, `LICENSE`, `README.md`, `CHANGELOG.md`, `assets/templates/`, `references/`, and `scripts/`, plus `.github/workflows/ci.yml` (kept on `main` because branch protection requires the `ci` checks on PRs; the workflow uses only shipped files). Development-only files (`AGENTS.md`, `CLAUDE.md`, `Makefile`, `docs/`, `.superpowers/`, `tools/`) stay on `dev`. `tools/release_main.sh` (dev-only) rebuilds `main` from the shipped files at release time.
+- Repository split into `dev` (full repository, now the default GitHub branch) and `main` (release package): `main` now ships only `SKILL.md`, `LICENSE`, `README.md`, `CHANGELOG.md`, `assets/templates/`, `references/`, and `scripts/`, plus `.github/workflows/ci.yml` (kept on `main` because branch protection requires the `ci` checks on PRs; the workflow uses only shipped files). Development-only files (`AGENTS.md`, `CLAUDE.md`, `Makefile`, `docs/`, `.superpowers/`, `tools/`) stay on `dev`. `tools/release_main.sh` (dev-only) rebuilds `main` from the shipped files at release time.
+- Manual release workflow `.github/workflows/release.yml` (dev-only, `workflow_dispatch`, triggered from Actions → "Release main" or `gh workflow run release.yml --ref dev`): rebuilds the release commit from `dev`, opens a PR into `main`, dispatches CI on the release branch, merges after the required checks pass, and — when the optional `tag` input (`v<SKILL.md version>`) is supplied — creates the git tag and GitHub Release on the merged `main` commit.
 
 ## [3.3.0] — 2026-12-26
 

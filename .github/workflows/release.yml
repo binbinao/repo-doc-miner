@@ -1,0 +1,152 @@
+name: Release main
+
+# Manual release hook: rebuilds the `main` release branch from the default `dev`
+# branch, opens a PR into `main`, runs the required CI checks on the release
+# branch, merges when they pass, and optionally tags + publishes a GitHub Release.
+#
+# Trigger: Actions -> "Release main" -> Run workflow (on `dev`), or:
+#   gh workflow run release.yml --ref dev
+#   gh workflow run release.yml --ref dev -f tag=v3.4.0
+#
+# `main` is protected (PR + required `ci` checks), so this workflow never
+# pushes to `main` directly.
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Optional release tag: v<SKILL.md version> (e.g. v3.4.0). Creates the tag + GitHub Release on the merged main commit. Leave empty to only sync main."
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+
+concurrency:
+  group: release-main
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: release main
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Check out dev
+        uses: actions/checkout@v4
+        with:
+          ref: dev
+          fetch-depth: 0
+
+      - name: Configure git identity
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Build release commit from dev
+        id: prepare
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin "+refs/heads/main:refs/remotes/origin/main"
+          if ! git show-ref --verify --quiet refs/heads/dev; then
+            git branch dev HEAD
+          fi
+          git branch -f main refs/remotes/origin/main
+          old_main=$(git rev-parse main)
+
+          if [[ -n "$TAG" ]]; then
+            version=$(sed -n 's/^version:[[:space:]]*\([^[:space:]#]*\).*/\1/p' SKILL.md | head -n 1)
+            expected="v${version}"
+            if [[ "$TAG" != "$expected" ]]; then
+              echo "::error::tag input must be $expected (SKILL.md version), got $TAG"
+              exit 1
+            fi
+            if git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null 2>&1; then
+              echo "::error::Tag $TAG already exists on origin"
+              exit 1
+            fi
+          fi
+
+          tools/release_main.sh
+          new_main=$(git rev-parse main)
+
+          if [[ "$new_main" == "$old_main" ]]; then
+            if [[ -n "$TAG" ]]; then
+              echo "::error::No shipped changes between dev and main; refusing to create tag $TAG."
+              exit 1
+            fi
+            echo "No shipped changes between dev and main; nothing to release."
+            echo "released=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          echo "released=true" >> "$GITHUB_OUTPUT"
+          echo "sha=$new_main" >> "$GITHUB_OUTPUT"
+          echo "subject=$(git log -1 --format=%s main)" >> "$GITHUB_OUTPUT"
+
+      - name: Open release PR
+        id: pr
+        if: steps.prepare.outputs.released == 'true'
+        run: |
+          set -euo pipefail
+          branch="release/main-${GITHUB_RUN_ID}"
+          git push origin "refs/heads/main:refs/heads/$branch"
+          url=$(gh pr create --base main --head "$branch" \
+            --title "${{ steps.prepare.outputs.subject }}" \
+            --body "Automated release from dev@${GITHUB_SHA:0:7} (workflow run ${GITHUB_RUN_ID}).")
+          url=$(printf '%s\n' "$url" | grep -E '^https://' | tail -n 1)
+          echo "branch=$branch" >> "$GITHUB_OUTPUT"
+          echo "number=${url##*/}" >> "$GITHUB_OUTPUT"
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "Release PR: $url"
+
+      - name: Run required CI on release branch
+        if: steps.prepare.outputs.released == 'true'
+        env:
+          BRANCH: ${{ steps.pr.outputs.branch }}
+          RELEASE_SHA: ${{ steps.prepare.outputs.sha }}
+        run: |
+          set -euo pipefail
+          gh workflow run ci.yml --ref "$BRANCH"
+          run_id=""
+          for _ in $(seq 1 30); do
+            run_id=$(gh run list --workflow ci.yml --branch "$BRANCH" --limit 20 \
+              --json databaseId,headSha \
+              --jq ".[] | select(.headSha == \"$RELEASE_SHA\") | .databaseId" | head -n 1)
+            [[ -n "$run_id" ]] && break
+            sleep 5
+          done
+          if [[ -z "$run_id" ]]; then
+            echo "::error::CI run did not appear for $BRANCH"
+            exit 1
+          fi
+          gh run watch "$run_id" --interval 5 --exit-status
+
+      - name: Merge release PR
+        if: steps.prepare.outputs.released == 'true'
+        env:
+          PR: ${{ steps.pr.outputs.number }}
+          BRANCH: ${{ steps.pr.outputs.branch }}
+        run: |
+          set -euo pipefail
+          gh pr merge "$PR" --merge
+          gh api -X DELETE "repos/${GITHUB_REPOSITORY}/git/refs/heads/${BRANCH}"
+          echo "Merged PR #$PR into main."
+
+      - name: Tag and publish GitHub Release
+        if: steps.prepare.outputs.released == 'true' && inputs.tag != ''
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin "+refs/heads/main:refs/remotes/origin/main"
+          main_sha=$(git rev-parse refs/remotes/origin/main)
+          gh release create "$TAG" --target "$main_sha" --title "$TAG" --generate-notes
+          echo "Published release $TAG at $main_sha."
