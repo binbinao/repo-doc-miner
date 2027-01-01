@@ -44,6 +44,8 @@ smoke-strict:
 	@tmp=$$(mktemp -d) && \
 	  git -C $$tmp init -q && \
 	  $(SCAFF) $$tmp --project-name Demo --force --assess --audience contributor --deck --manifest > /dev/null && \
+	  test -f $$tmp/docs/guides/deck.html && \
+	  test -f $$tmp/docs/guides/manifest.csv && \
 	  $(SMOKE) --guides-dir $$tmp/docs/guides --strict ; \
 	  status=$$? ; \
 	  rm -rf $$tmp ; \

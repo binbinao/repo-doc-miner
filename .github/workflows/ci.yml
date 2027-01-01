@@ -54,6 +54,8 @@ jobs:
           trap 'rm -rf "$tmp"' EXIT
           git -C "$tmp" init -q
           python3 scripts/scaffold_docs.py "$tmp" --project-name Demo --force --assess --audience contributor --deck --manifest > /dev/null
+          test -f "$tmp/docs/guides/deck.html"
+          test -f "$tmp/docs/guides/manifest.csv"
           python3 scripts/smoke.py --guides-dir "$tmp/docs/guides" --strict
 
       - name: Check resources and version gate

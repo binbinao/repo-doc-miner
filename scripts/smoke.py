@@ -20,7 +20,8 @@ Policy
 ------
 The placeholder checks have two tiers. The scaffolder contract always
 applies: the placeholders `scaffold_docs.py` substitutes itself
-(`{{PROJECT_NAME}}`, `{{AUDIENCE}}`) must not survive. Every other
+(`{{PROJECT_NAME}}`, `{{AUDIENCE}}`, `{{AUDIENCE_BADGE}}`) must not
+survive. Every other
 `{{...}}` placeholder and every `<...>` slot is filled in by hand during
 Phase 4 / Phase 3, so it is reported as `[INFO]` and only fails under
 `--strict`. Placeholder names may contain digits (`{{ALIAS_1}}`,
@@ -1158,6 +1159,167 @@ def _manifest_self_checks() -> int:
     return failures
 
 
+def _cli_extras_self_checks() -> int:
+    """Prove the --deck/--manifest CLI contract end to end.
+
+    Covers file existence for each flag and both flags together, strict
+    audit seeing the extras, skip-if-exists, --force overwrite, and
+    missing-template exit 1 for each flag.
+    """
+    failures = 0
+    script = HERE / "scaffold_docs.py"
+    templates_root = REPO / "assets" / "templates"
+
+    def scaffold(repo: Path, *extra: str):
+        return subprocess.run(
+            [
+                sys.executable,
+                str(script),
+                str(repo),
+                "--project-name",
+                "Demo",
+                *extra,
+            ],
+            capture_output=True,
+            text=True,
+        )
+
+    with tempfile.TemporaryDirectory(prefix="rsm-cli-extras-") as tmp_dir:
+        root = Path(tmp_dir)
+
+        for flag, filename, other in (
+            ("--deck", scaffold_docs.DECK_FILE, scaffold_docs.MANIFEST_FILE),
+            ("--manifest", scaffold_docs.MANIFEST_FILE, scaffold_docs.DECK_FILE),
+        ):
+            single = root / f"single-{filename}"
+            single.mkdir()
+            subprocess.run(["git", "init", "-q"], cwd=single, check=True)
+            proc = scaffold(single, flag)
+            guides = single / "docs" / "guides"
+            ok = (
+                proc.returncode == 0
+                and (guides / filename).is_file()
+                and not (guides / other).exists()
+            )
+            failures += 0 if ok else 1
+            _print(
+                f"self-check: CLI {flag} creates only {filename}",
+                ok,
+                ""
+                if ok
+                else f"rc={proc.returncode}, stdout={proc.stdout.strip()!r}, stderr={proc.stderr.strip()!r}",
+            )
+
+        repo = root / "repo"
+        repo.mkdir()
+        subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
+        proc = scaffold(repo, "--deck", "--manifest")
+        guides = repo / "docs" / "guides"
+        ok = (
+            proc.returncode == 0
+            and (guides / scaffold_docs.DECK_FILE).is_file()
+            and (guides / scaffold_docs.MANIFEST_FILE).is_file()
+            and len(list(guides.iterdir())) == 7
+        )
+        failures += 0 if ok else 1
+        _print(
+            "self-check: CLI --deck --manifest creates 7 files",
+            ok,
+            ""
+            if ok
+            else f"rc={proc.returncode}, stdout={proc.stdout.strip()!r}, stderr={proc.stderr.strip()!r}",
+        )
+
+        audit_out = io.StringIO()
+        with contextlib.redirect_stdout(audit_out):
+            audit_failures = _phase5_checks(guides, strict=True)
+        audit_text = audit_out.getvalue()
+        ok = (
+            audit_failures == 0
+            and "deck.html: self-contained (no external resources)" in audit_text
+            and "manifest.csv: rows match generated files" in audit_text
+        )
+        failures += 0 if ok else 1
+        _print(
+            "self-check: CLI --deck --manifest output is audited by --strict",
+            ok,
+            "" if ok else f"failures={audit_failures}",
+        )
+
+        deck = guides / scaffold_docs.DECK_FILE
+        manifest = guides / scaffold_docs.MANIFEST_FILE
+        deck_before = deck.read_bytes()
+        manifest_before = manifest.read_bytes()
+        proc = scaffold(repo, "--deck", "--manifest")
+        ok = (
+            proc.returncode == 0
+            and f"skipped (exists): {deck.resolve()}" in proc.stdout
+            and f"skipped (exists): {manifest.resolve()}" in proc.stdout
+            and deck.read_bytes() == deck_before
+            and manifest.read_bytes() == manifest_before
+        )
+        failures += 0 if ok else 1
+        _print(
+            "self-check: CLI --deck --manifest skips existing extras",
+            ok,
+            "" if ok else f"rc={proc.returncode}, stdout={proc.stdout.strip()!r}",
+        )
+
+        deck.write_text("STALE", encoding="utf-8")
+        manifest.write_text("STALE", encoding="utf-8")
+        proc = scaffold(repo, "--deck", "--manifest", "--force")
+        ok = (
+            proc.returncode == 0
+            and deck.read_bytes() == deck_before
+            and manifest.read_bytes() == manifest_before
+        )
+        failures += 0 if ok else 1
+        _print(
+            "self-check: CLI --deck --manifest --force overwrites extras",
+            ok,
+            "" if ok else f"rc={proc.returncode}, stderr={proc.stderr.strip()!r}",
+        )
+
+        for flag, filename in (
+            ("--deck", scaffold_docs.DECK_FILE),
+            ("--manifest", scaffold_docs.MANIFEST_FILE),
+        ):
+            fake_root = root / f"missing-{filename}"
+            (fake_root / "scripts").mkdir(parents=True)
+            shutil.copy2(script, fake_root / "scripts" / "scaffold_docs.py")
+            templates = fake_root / "assets" / "templates"
+            templates.mkdir(parents=True)
+            for template in templates_root.iterdir():
+                if template.is_file() and template.name != filename:
+                    shutil.copy2(template, templates / template.name)
+            target = fake_root / "target"
+            target.mkdir()
+            proc = subprocess.run(
+                [
+                    sys.executable,
+                    str(fake_root / "scripts" / "scaffold_docs.py"),
+                    str(target),
+                    "--project-name",
+                    "Demo",
+                    flag,
+                ],
+                capture_output=True,
+                text=True,
+            )
+            ok = (
+                proc.returncode == 1
+                and "is missing" in proc.stderr
+                and filename in proc.stderr
+            )
+            failures += 0 if ok else 1
+            _print(
+                f"self-check: CLI {flag} missing template exits 1",
+                ok,
+                "" if ok else f"rc={proc.returncode}, stderr={proc.stderr.strip()!r}",
+            )
+    return failures
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--check-only", action="store_true",
@@ -1197,6 +1359,7 @@ def main(argv: list[str] | None = None) -> int:
     failures += _h2_rewrite_self_check()
     failures += _deck_self_checks()
     failures += _manifest_self_checks()
+    failures += _cli_extras_self_checks()
     failures += _safe_smoke(write=not args.check_only, keep_tmp=args.keep_tmp,
                             strict=args.strict, guides_dir=args.guides_dir)
     print()
