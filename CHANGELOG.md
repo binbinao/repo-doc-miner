@@ -6,7 +6,7 @@ All notable changes to `repo-doc-miner` are documented in this file. Versions fo
 
 ### Changed
 
-- Repository split into `dev` (full repository) and `main` (release package): `main` now ships only `SKILL.md`, `LICENSE`, `README.md`, `CHANGELOG.md`, `assets/templates/`, `references/`, and `scripts/`. Development-only files (`AGENTS.md`, `CLAUDE.md`, `Makefile`, `.github/`, `docs/`, `.superpowers/`) stay on `dev`. `tools/release_main.sh` (dev-only) rebuilds `main` from the shipped files at release time.
+- Repository split into `dev` (full repository) and `main` (release package): `main` now ships only `SKILL.md`, `LICENSE`, `README.md`, `CHANGELOG.md`, `assets/templates/`, `references/`, and `scripts/`, plus `.github/workflows/ci.yml` (kept on `main` because branch protection requires the `ci` checks on PRs; the workflow uses only shipped files). Development-only files (`AGENTS.md`, `CLAUDE.md`, `Makefile`, `docs/`, `.superpowers/`, `tools/`) stay on `dev`. `tools/release_main.sh` (dev-only) rebuilds `main` from the shipped files at release time.
 
 ## [3.3.0] — 2026-12-26
 

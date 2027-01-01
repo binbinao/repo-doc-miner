@@ -86,8 +86,8 @@ Exit codes: `gen_topology.py` → `0` ok, `1` bad repo root or invalid `--max-ed
 
 ### Branch model & release
 
-- **`dev`** — full repository: `scripts/`, `assets/`, `references/`, plus development-only files (`AGENTS.md`, `CLAUDE.md`, `Makefile`, `.github/`, `docs/`, `.superpowers/`, `tools/`). Do development and PRs here.
-- **`main`** — release package: only the files an installed skill needs — `SKILL.md`, `LICENSE`, `README.md`, `CHANGELOG.md`, `assets/templates/`, `references/`, and `scripts/` (25 files). CI does not run here; the shipped files are tested on `dev` before release.
+- **`dev`** — full repository: `scripts/`, `assets/`, `references/`, plus development-only files (`AGENTS.md`, `CLAUDE.md`, `Makefile`, `docs/`, `.superpowers/`, `tools/`). Do development and PRs here; CI runs on `dev` too.
+- **`main`** — release package: only the files an installed skill needs — `SKILL.md`, `LICENSE`, `README.md`, `CHANGELOG.md`, `assets/templates/`, `references/`, and `scripts/` — plus `.github/workflows/ci.yml` (26 files). The CI workflow stays on `main` because branch protection requires the `ci` checks on PRs; it uses only shipped files (`python3 scripts/smoke.py`, the strict throwaway audit, `check_resources.py --strict`) and therefore runs without the dev-only `Makefile`.
 
 Release by committing to `dev`, then:
 

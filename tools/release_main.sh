@@ -11,7 +11,9 @@
 #
 # Allowlist shipped to main:
 #   SKILL.md, LICENSE, README.md, CHANGELOG.md,
-#   assets/templates/, references/, scripts/
+#   assets/templates/, references/, scripts/,
+#   .github/workflows/ci.yml (main's branch protection requires the `ci`
+#   checks on PRs, so the release workflow stays on main)
 #
 # Builds the new `main` tree from the committed `dev` ref through a temporary
 # index, so the checked-out branch and working tree are never touched. If the
@@ -34,7 +36,7 @@ Usage: tools/release_main.sh [--push]
 
 Rebuild the `main` release branch from the committed `dev` branch, keeping
 only the shipped skill surface: SKILL.md, LICENSE, README.md, CHANGELOG.md,
-assets/templates/, references/, and scripts/.
+assets/templates/, references/, scripts/, and .github/workflows/ci.yml.
 
   --push   also push dev and main to origin (fast-forward only)
   -h, --help
@@ -69,7 +71,7 @@ trap cleanup EXIT
 GIT_INDEX_FILE="$tmp_index" git read-tree "$DEV_REF"
 while IFS= read -r -d '' path; do
   case "$path" in
-    SKILL.md|LICENSE|README.md|CHANGELOG.md) ;;
+    SKILL.md|LICENSE|README.md|CHANGELOG.md|.github/workflows/ci.yml) ;;
     assets/templates/*|references/*|scripts/*) ;;
     *) GIT_INDEX_FILE="$tmp_index" git update-index --force-remove -- "$path" ;;
   esac
