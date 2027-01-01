@@ -1,29 +1,30 @@
 name: Release main
 
 # Manual release hook: rebuilds the `main` release branch from the default `dev`
-# branch, opens a PR into `main`, runs the required CI checks on the release
-# branch, merges when they pass, and optionally tags + publishes a GitHub Release.
+# branch, validates the release package, pushes `main` through a write deploy
+# key (the ruleset on `main` allows DeployKey bypasses while still requiring
+# PRs + status checks for human pushes), and optionally tags + publishes a
+# GitHub Release.
 #
 # Trigger: Actions -> "Release main" -> Run workflow (on `dev`), or:
 #   gh workflow run release.yml --ref dev
 #   gh workflow run release.yml --ref dev -f tag=v3.4.0
 #
-# `main` is protected (PR + required `ci` checks), so this workflow never
-# pushes to `main` directly.
+# Required repository configuration:
+#   - secret RELEASE_DEPLOY_KEY: private half of a write deploy key on this repo
+#   - ruleset "main protection" on refs/heads/main with a DeployKey bypass
 
 on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Optional release tag: v<SKILL.md version> (e.g. v3.4.0). Creates the tag + GitHub Release on the merged main commit. Leave empty to only sync main."
+        description: "Optional release tag: v<SKILL.md version> (e.g. v3.4.0). Creates the tag + GitHub Release on the released main commit. Leave empty to only sync main."
         required: false
         default: ""
         type: string
 
 permissions:
   contents: write
-  pull-requests: write
-  actions: write
 
 concurrency:
   group: release-main
@@ -91,62 +92,42 @@ jobs:
           echo "sha=$new_main" >> "$GITHUB_OUTPUT"
           echo "subject=$(git log -1 --format=%s main)" >> "$GITHUB_OUTPUT"
 
-      - name: Open release PR
-        id: pr
+      - name: Validate release package
         if: steps.prepare.outputs.released == 'true'
         run: |
           set -euo pipefail
-          branch="release/main-${GITHUB_RUN_ID}"
-          git push origin "refs/heads/main:refs/heads/$branch"
-          url=$(gh pr create --base main --head "$branch" \
-            --title "${{ steps.prepare.outputs.subject }}" \
-            --body "Automated release from dev@${GITHUB_SHA:0:7} (workflow run ${GITHUB_RUN_ID}).")
-          url=$(printf '%s\n' "$url" | grep -E '^https://' | tail -n 1)
-          echo "branch=$branch" >> "$GITHUB_OUTPUT"
-          echo "number=${url##*/}" >> "$GITHUB_OUTPUT"
-          echo "url=$url" >> "$GITHUB_OUTPUT"
-          echo "Release PR: $url"
+          tmp="$(mktemp -d)"
+          audit="$(mktemp -d)"
+          trap 'rm -rf "$tmp" "$audit"' EXIT
+          git archive main | tar -x -C "$tmp"
+          cd "$tmp"
+          python3 -m py_compile scripts/*.py
+          python3 scripts/smoke.py
+          git -C "$audit" init -q
+          python3 scripts/scaffold_docs.py "$audit" --project-name Demo --force --assess --audience contributor > /dev/null
+          python3 scripts/smoke.py --guides-dir "$audit/docs/guides" --strict
+          python3 scripts/check_resources.py --strict
 
-      - name: Run required CI on release branch
+      - name: Push main with release deploy key
         if: steps.prepare.outputs.released == 'true'
         env:
-          BRANCH: ${{ steps.pr.outputs.branch }}
-          RELEASE_SHA: ${{ steps.prepare.outputs.sha }}
+          DEPLOY_KEY: ${{ secrets.RELEASE_DEPLOY_KEY }}
         run: |
           set -euo pipefail
-          gh workflow run ci.yml --ref "$BRANCH"
-          run_id=""
-          for _ in $(seq 1 30); do
-            run_id=$(gh run list --workflow ci.yml --branch "$BRANCH" --limit 20 \
-              --json databaseId,headSha \
-              --jq ".[] | select(.headSha == \"$RELEASE_SHA\") | .databaseId" | head -n 1)
-            [[ -n "$run_id" ]] && break
-            sleep 5
-          done
-          if [[ -z "$run_id" ]]; then
-            echo "::error::CI run did not appear for $BRANCH"
-            exit 1
-          fi
-          gh run watch "$run_id" --interval 5 --exit-status
-
-      - name: Merge release PR
-        if: steps.prepare.outputs.released == 'true'
-        env:
-          PR: ${{ steps.pr.outputs.number }}
-          BRANCH: ${{ steps.pr.outputs.branch }}
-        run: |
-          set -euo pipefail
-          gh pr merge "$PR" --merge
-          gh api -X DELETE "repos/${GITHUB_REPOSITORY}/git/refs/heads/${BRANCH}"
-          echo "Merged PR #$PR into main."
+          mkdir -p ~/.ssh
+          printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/release_deploy_key
+          chmod 600 ~/.ssh/release_deploy_key
+          ssh-keyscan -t ed25519 github.com >> ~/.ssh/known_hosts 2>/dev/null
+          export GIT_SSH_COMMAND="ssh -i $HOME/.ssh/release_deploy_key -o IdentitiesOnly=yes"
+          git push "git@github.com:${GITHUB_REPOSITORY}.git" "refs/heads/main:refs/heads/main"
+          echo "Pushed release commit ${{ steps.prepare.outputs.sha }} to main."
 
       - name: Tag and publish GitHub Release
         if: steps.prepare.outputs.released == 'true' && inputs.tag != ''
         env:
           TAG: ${{ inputs.tag }}
+          RELEASE_SHA: ${{ steps.prepare.outputs.sha }}
         run: |
           set -euo pipefail
-          git fetch --no-tags origin "+refs/heads/main:refs/remotes/origin/main"
-          main_sha=$(git rev-parse refs/remotes/origin/main)
-          gh release create "$TAG" --target "$main_sha" --title "$TAG" --generate-notes
-          echo "Published release $TAG at $main_sha."
+          gh release create "$TAG" --target "$RELEASE_SHA" --title "$TAG" --generate-notes
+          echo "Published release $TAG at $RELEASE_SHA."
