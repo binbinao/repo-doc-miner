@@ -55,6 +55,7 @@ import csv
 import io
 import re
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 TEMPLATE_FILES = (
@@ -83,6 +84,7 @@ MANIFEST_COLUMNS = (
     "key_sections",
     "related_files",
 )
+MANIFEST_FILE_INDEX = MANIFEST_COLUMNS.index("file")
 
 # `<!-- flavor: NAME --> ... <!-- /flavor: NAME -->` blocks. The
 # backreference ensures a close marker must repeat its open marker's name,
@@ -298,13 +300,40 @@ def _render_manifest(source: str, write_assess: bool, write_deck: bool) -> str:
     for row in rows[1:]:
         if not row:
             continue
-        if row[0] in optional and not optional[row[0]]:
+        name = row[MANIFEST_FILE_INDEX]
+        if name in optional and not optional[name]:
             continue
         kept.append(row)
     buf = io.StringIO()
     writer = csv.writer(buf, lineterminator="\n")
     writer.writerows(kept)
     return buf.getvalue()
+
+
+def _write_optional(
+    *,
+    templates_dir: Path,
+    out_dir: Path,
+    filename: str,
+    flag: str,
+    force: bool,
+    render: Callable[[str], str],
+    written: list[str],
+    skipped: list[str],
+) -> None:
+    """Write one optional template, honoring skip-if-exists and --force."""
+    src = templates_dir / filename
+    if not src.is_file():
+        raise FileNotFoundError(f"{flag} requested but {src} is missing")
+    dst = out_dir / filename
+    if dst.exists() and not force:
+        skipped.append(filename)
+        print(f"  skipped (exists): {dst}")
+        return
+    text = render(src.read_text(encoding="utf-8"))
+    dst.write_text(text, encoding="utf-8")
+    written.append(filename)
+    print(f"  wrote {dst}")
 
 
 def locate_templates_dir() -> Path:
@@ -381,70 +410,58 @@ def materialize(
         print(f"  wrote {dst}")
 
     if write_assess:
-        assess_src = templates_dir / "assess.md"
-        assess_dst = out_dir / "assess.md"
-        if not assess_src.is_file():
-            raise FileNotFoundError(
-                f"--assess requested but {assess_src} is missing"
-            )
-        if assess_dst.exists() and not force:
-            skipped.append("assess.md")
-            print(f"  skipped (exists): {assess_dst}")
-        else:
-            text = assess_src.read_text(encoding="utf-8").replace(
-                "{{PROJECT_NAME}}", project_name
-            )
+        def _render_assess(text: str) -> str:
+            text = text.replace("{{PROJECT_NAME}}", project_name)
             if audience_prefix:
                 text = audience_prefix + text
             text = _strip_flavors(text, keep_flavor)
             text = _rewrite_h1(text, lang, project_name)
-            text = _rewrite_h2(text, lang)
-            assess_dst.write_text(text, encoding="utf-8")
-            written.append("assess.md")
-            print(f"  wrote {assess_dst}")
+            return _rewrite_h2(text, lang)
+
+        _write_optional(
+            templates_dir=templates_dir,
+            out_dir=out_dir,
+            filename=ASSESS_FILE,
+            flag="--assess",
+            force=force,
+            render=_render_assess,
+            written=written,
+            skipped=skipped,
+        )
 
     if write_deck:
-        deck_src = templates_dir / DECK_FILE
-        deck_dst = out_dir / DECK_FILE
-        if not deck_src.is_file():
-            raise FileNotFoundError(
-                f"--deck requested but {deck_src} is missing"
-            )
-        if deck_dst.exists() and not force:
-            skipped.append(DECK_FILE)
-            print(f"  skipped (exists): {deck_dst}")
-        else:
-            source = deck_src.read_text(encoding="utf-8")
-            text = _render_deck(
+        _write_optional(
+            templates_dir=templates_dir,
+            out_dir=out_dir,
+            filename=DECK_FILE,
+            flag="--deck",
+            force=force,
+            render=lambda source: _render_deck(
                 source,
                 project_name,
                 audience_name,
                 keep_flavor,
                 lang,
-            )
-            deck_dst.write_text(text, encoding="utf-8")
-            written.append(DECK_FILE)
-            print(f"  wrote {deck_dst}")
+            ),
+            written=written,
+            skipped=skipped,
+        )
 
     if write_manifest:
-        manifest_src = templates_dir / MANIFEST_FILE
-        manifest_dst = out_dir / MANIFEST_FILE
-        if not manifest_src.is_file():
-            raise FileNotFoundError(
-                f"--manifest requested but {manifest_src} is missing"
-            )
-        if manifest_dst.exists() and not force:
-            skipped.append(MANIFEST_FILE)
-            print(f"  skipped (exists): {manifest_dst}")
-        else:
-            text = _render_manifest(
-                manifest_src.read_text(encoding="utf-8"),
+        _write_optional(
+            templates_dir=templates_dir,
+            out_dir=out_dir,
+            filename=MANIFEST_FILE,
+            flag="--manifest",
+            force=force,
+            render=lambda source: _render_manifest(
+                source,
                 write_assess,
                 write_deck,
-            )
-            manifest_dst.write_text(text, encoding="utf-8")
-            written.append(MANIFEST_FILE)
-            print(f"  wrote {manifest_dst}")
+            ),
+            written=written,
+            skipped=skipped,
+        )
 
     return written, skipped
 
@@ -568,21 +585,17 @@ def main(argv: list[str] | None = None) -> int:
         print(f"error: {exc}", file=sys.stderr)
         return 1
     print(f"Done. {len(written)} written, {len(skipped)} skipped.")
-    if args.assess:
-        assess_status = ("written" if "assess.md" in written
-                         else "skipped" if "assess.md" in skipped
-                         else "missing template")
-        print(f"  assess.md: {assess_status}.")
-    if args.deck:
-        deck_status = ("written" if DECK_FILE in written
-                       else "skipped" if DECK_FILE in skipped
-                       else "missing template")
-        print(f"  {DECK_FILE}: {deck_status}.")
-    if args.manifest:
-        manifest_status = ("written" if MANIFEST_FILE in written
-                           else "skipped" if MANIFEST_FILE in skipped
-                           else "missing template")
-        print(f"  {MANIFEST_FILE}: {manifest_status}.")
+    for enabled, name in (
+        (args.assess, ASSESS_FILE),
+        (args.deck, DECK_FILE),
+        (args.manifest, MANIFEST_FILE),
+    ):
+        if not enabled:
+            continue
+        status = ("written" if name in written
+                  else "skipped" if name in skipped
+                  else "missing template")
+        print(f"  {name}: {status}.")
     print("Next: fill the {{...}} placeholders per SKILL.md workflow.")
     return 0
 

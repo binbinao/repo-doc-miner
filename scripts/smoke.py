@@ -251,7 +251,8 @@ def _is_pristine_manifest(source: str, text: str) -> bool:
     except csv.Error:
         return False
     width = len(scaffold_docs.MANIFEST_COLUMNS)
-    files = {row[0] for row in rows[1:] if len(row) == width and row[0]}
+    file_index = scaffold_docs.MANIFEST_FILE_INDEX
+    files = {row[file_index] for row in rows[1:] if len(row) == width and row[file_index]}
     if scaffold_docs.MANIFEST_FILE not in files:
         return False
     try:
@@ -729,33 +730,39 @@ def _deck_external_resource_problems(text: str) -> list[str]:
     return problems
 
 
+def _placeholder_gate(name: str, text: str, pristine: bool, strict: bool) -> int:
+    """Pristine-aware placeholder/TODO gate shared by md, deck, and manifest."""
+    failures = 0
+    publish_ready = not pristine and _real_todo_markers(text) == 0
+    found = _placeholder_residue(text)
+    broken = [p for p in found if p in SCAFFOLDER_PLACEHOLDERS]
+    pending = [p for p in found if p not in SCAFFOLDER_PLACEHOLDERS]
+    if broken:
+        _print(f"{name}: no leftover placeholders", False, f"scaffolder placeholder survived: {broken}")
+        failures += 1
+    elif strict and pending and publish_ready:
+        _print(f"{name}: no leftover placeholders", False, f"found {pending}")
+        failures += 1
+    else:
+        _print(f"{name}: no leftover placeholders", True)
+    if pending:
+        state = "untouched scaffold" if pristine else "pending fill-in"
+        print(f"[INFO] {name}: {len(pending)} Phase-4 placeholder(s) ({state})")
+        if strict and not pristine and _real_todo_markers(text):
+            print(
+                f"[WARN] {name}: skipped {len(pending)} placeholder(s) "
+                "because real TODO(doc-miner) directives mark the file as "
+                "not publish-ready"
+            )
+    return failures
+
+
 def _deck_checks(path: Path, strict: bool) -> int:
     """Phase-5 checks for the self-contained HTML deck."""
     failures = 0
     text = path.read_text(encoding="utf-8")
     pristine = _is_pristine_scaffold(path, text)
-    publish_ready = not pristine and _real_todo_markers(text) == 0
-
-    found = _placeholder_residue(text)
-    broken = [p for p in found if p in SCAFFOLDER_PLACEHOLDERS]
-    pending = [p for p in found if p not in SCAFFOLDER_PLACEHOLDERS]
-    if broken:
-        _print(f"{path.name}: no leftover placeholders", False, f"scaffolder placeholder survived: {broken}")
-        failures += 1
-    elif strict and pending and publish_ready:
-        _print(f"{path.name}: no leftover placeholders", False, f"found {pending}")
-        failures += 1
-    else:
-        _print(f"{path.name}: no leftover placeholders", True)
-    if pending:
-        state = "untouched scaffold" if pristine else "pending fill-in"
-        print(f"[INFO] {path.name}: {len(pending)} Phase-4 placeholder(s) ({state})")
-        if strict and not pristine and _real_todo_markers(text):
-            print(
-                f"[WARN] {path.name}: skipped {len(pending)} placeholder(s) "
-                "because real TODO(doc-miner) directives mark the file as "
-                "not publish-ready"
-            )
+    failures += _placeholder_gate(path.name, text, pristine, strict)
 
     problems = _deck_external_resource_problems(text)
     if problems:
@@ -809,7 +816,12 @@ def _manifest_checks(path: Path, guides_dir: Path, strict: bool) -> int:
     else:
         _print(f"{path.name}: every row has {width} fields", True)
 
-    files = [row[0].strip() for row in data if len(row) == width and row[0].strip()]
+    file_index = scaffold_docs.MANIFEST_FILE_INDEX
+    files = [
+        row[file_index].strip()
+        for row in data
+        if len(row) == width and row[file_index].strip()
+    ]
     duplicates = sorted({name for name in files if files.count(name) > 1})
     if duplicates:
         _print(f"{path.name}: file names unique", False, f"duplicate: {duplicates}")
@@ -841,28 +853,9 @@ def _manifest_checks(path: Path, guides_dir: Path, strict: bool) -> int:
     else:
         _print(f"{path.name}: rows match generated files", True)
 
-    pristine = _is_pristine_scaffold(path, text)
-    publish_ready = not pristine and _real_todo_markers(text) == 0
-    found = _placeholder_residue(text)
-    broken = [p for p in found if p in SCAFFOLDER_PLACEHOLDERS]
-    pending = [p for p in found if p not in SCAFFOLDER_PLACEHOLDERS]
-    if broken:
-        _print(f"{path.name}: no leftover placeholders", False, f"scaffolder placeholder survived: {broken}")
-        failures += 1
-    elif strict and pending and publish_ready:
-        _print(f"{path.name}: no leftover placeholders", False, f"found {pending}")
-        failures += 1
-    else:
-        _print(f"{path.name}: no leftover placeholders", True)
-    if pending:
-        state = "untouched scaffold" if pristine else "pending fill-in"
-        print(f"[INFO] {path.name}: {len(pending)} Phase-4 placeholder(s) ({state})")
-        if strict and not pristine and _real_todo_markers(text):
-            print(
-                f"[WARN] {path.name}: skipped {len(pending)} placeholder(s) "
-                "because real TODO(doc-miner) directives mark the file as "
-                "not publish-ready"
-            )
+    failures += _placeholder_gate(
+        path.name, text, _is_pristine_scaffold(path, text), strict
+    )
     todo = _real_todo_markers(text)
     if todo:
         print(
@@ -898,27 +891,7 @@ def _phase5_checks(guides_dir: Path, *, strict: bool = False) -> int:
         text = md.read_text(encoding="utf-8")
         pristine_scaffold = _is_pristine_scaffold(md, text)
         publish_ready = not pristine_scaffold and _real_todo_markers(text) == 0
-
-        found = _placeholder_residue(text)
-        broken = [p for p in found if p in SCAFFOLDER_PLACEHOLDERS]
-        pending = [p for p in found if p not in SCAFFOLDER_PLACEHOLDERS]
-        if broken:
-            _print(f"{md.name}: no leftover placeholders", False, f"scaffolder placeholder survived: {broken}")
-            failures += 1
-        elif strict and pending and publish_ready:
-            _print(f"{md.name}: no leftover placeholders", False, f"found {pending}")
-            failures += 1
-        else:
-            _print(f"{md.name}: no leftover placeholders", True)
-        if pending:
-            state = "untouched scaffold" if pristine_scaffold else "pending fill-in"
-            print(f"[INFO] {md.name}: {len(pending)} Phase-4 placeholder(s) ({state})")
-            if strict and not pristine_scaffold and _real_todo_markers(text):
-                print(
-                    f"[WARN] {md.name}: skipped {len(pending)} placeholder(s) "
-                    "because real TODO(doc-miner) directives mark the file as "
-                    "not publish-ready"
-                )
+        failures += _placeholder_gate(md.name, text, pristine_scaffold, strict)
 
         slots = sorted(set(re.findall(r"<[a-z -]+>", text)))
         if strict and slots and publish_ready:
@@ -1071,7 +1044,8 @@ def _manifest_self_checks() -> int:
             manifest = out_dir / "manifest.csv"
             text = manifest.read_text(encoding="utf-8") if manifest.is_file() else ""
             rows = list(csv.reader(io.StringIO(text))) if text else []
-            files = {row[0] for row in rows[1:] if len(row) == width}
+            file_index = scaffold_docs.MANIFEST_FILE_INDEX
+            files = {row[file_index] for row in rows[1:] if len(row) == width}
             expected = set(scaffold_docs.TEMPLATE_FILES) | {scaffold_docs.MANIFEST_FILE}
             if assess:
                 expected.add(scaffold_docs.ASSESS_FILE)

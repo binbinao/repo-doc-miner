@@ -124,7 +124,7 @@ The deck is a single self-contained HTML5 file (inline CSS + minimal inline Java
 Grounding and style rules:
 - Every claim and code snippet follows the same grounding rules as the Markdown documents (real paths, real symbols, ≤ ~30-line snippets).
 - Self-contained: no CDN scripts/styles, external fonts, remote images, iframes, or CSS `url(http…)`/`@import`; ordinary anchor hyperlinks are allowed.
-- The document map and next-steps links point to relative siblings (`./topology.md`, `./manifest.csv`, …); do not link to files that cannot exist.
+- The document map and next-steps links point to relative siblings (`./topology.md`, …); core links must exist in every run, and optional files (`assess.md`, `deck.html`, `manifest.csv`) must carry the "(only when … was used)" marker.
 - Replace all `{{...}}` placeholders; use `> TODO(doc-miner): ...` only for genuinely unresolved facts, inside the slide body.
 - If a topology diagram is needed inside the deck, use static HTML/CSS or an inline SVG authored from the Phase-1 map — do not bundle a Mermaid runtime.
 
