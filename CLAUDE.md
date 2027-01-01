@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this repo is
 
-`repo-doc-miner` is a **Skill package** (v3.3.0) — not a library or application. It mines a *target* Git repository and generates a five-file Markdown doc set into that target's `docs/guides/`: `topology.md` (Mermaid structure map — the primary deliverable), `developer_guide.md`, `user_guide.md`, `tutorial.md`, and a `README.md` navigation hub.
+`repo-doc-miner` is a **Skill package** (v3.4.0) — not a library or application. It mines a *target* Git repository and generates a five-file Markdown doc set into that target's `docs/guides/`: `topology.md` (Mermaid structure map — the primary deliverable), `developer_guide.md`, `user_guide.md`, `tutorial.md`, and a `README.md` navigation hub (opt-in extras: `assess.md`, `deck.html`, `manifest.csv`).
 
 `SKILL.md` is the entry point (eight-phase workflow: opt-in Phase -1, then Phase 0–6). There is no runtime, no package manifest, no build, no linter, no test framework. The only executable code is four stdlib-only Python scripts plus `scripts/_env.sh` (with a `Makefile` wrapping the smoke battery). Optional opt-in extras share `docs/guides/`: `assess.md` (`--assess`), a self-contained 8-slide `deck.html` (`--deck`), and a six-column `manifest.csv` (`--manifest`).
 
@@ -102,7 +102,7 @@ No test framework exists — do not add one. Verification is manual and command-
 
 ## Completed optimization plan
 
-The optimization plan is fully landed (v3.3.0, 2026-12-26). The three items previously deferred to v4+ — `--lang` H2 translations, the `<br/>` exemption documentation, and the `_OR_NONE` suffix documentation — all landed in the v3.3 line; the spec's `§9.3` table now records them as resolved. Hard constraints in force: stdlib-only, no phase renumbering, additive template sections only.
+The optimization plan is fully landed (v3.3.0, 2026-12-26). The three items previously deferred to v4+ — `--lang` H2 translations, the `<br/>` exemption documentation, and the `_OR_NONE` suffix documentation — all landed in the v3.3 line; the spec's `§9.3` table now records them as resolved. v3.4.0 (2027-01-01) adds the opt-in `deck.html` (`--deck`) and `manifest.csv` (`--manifest`) deliverables with smoke/CI coverage. Hard constraints in force: stdlib-only, no phase renumbering, additive template sections only.
 
 ## Repo-state notes
 
