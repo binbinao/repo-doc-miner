@@ -92,11 +92,11 @@ Exit codes: `gen_topology.py` → `0` ok, `1` bad repo root or invalid `--max-ed
 Release by committing to `dev`, then:
 
 ```bash
-tools/release_main.sh          # rebuild main from dev's shipped files (working tree untouched)
-tools/release_main.sh --push   # ...and push dev + main to origin (fast-forward only)
+tools/release_main.sh          # rebuild local main from dev's shipped files (working tree untouched)
+tools/release_main.sh --push   # push dev, push release/main-<dev-sha>, open a PR into main
 ```
 
-`tools/release_main.sh` builds the `main` tree from the committed `dev` ref via a temporary index; it exits 0 with "already up to date" when the shipped files match. Release tags belong on the resulting `main` commit.
+`tools/release_main.sh` builds the `main` tree from the committed `dev` ref via a temporary index; it exits 0 with "already up to date" when the shipped files match. `main` is protected (PR + required `ci` checks), so the script never pushes to `main` directly: merge the release PR after the checks pass (`gh pr merge --merge --delete-branch`). Release tags belong on the merged `main` commit.
 
 ## Code Conventions & Common Patterns
 

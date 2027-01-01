@@ -14,7 +14,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 - **`dev`** — full repository; all development and feature PRs happen here.
 - **`main`** — release package only: `SKILL.md`, `LICENSE`, `README.md`, `CHANGELOG.md`, `assets/templates/`, `references/`, `scripts/` — plus `.github/workflows/ci.yml`, kept on main because branch protection requires the `ci` checks on PRs (26 files). Everything else (`AGENTS.md`, `CLAUDE.md`, `Makefile`, `docs/`, `.superpowers/`, `tools/`) is dev-only. The CI workflow runs on both `dev` and `main` and uses only shipped files, so it needs no Makefile.
-- Release with `tools/release_main.sh` (or `make release-main`) from committed `dev`; add `--push` to push both branches. The script rebuilds `main`'s tree from the allowlist without touching the working tree.
+- Release with `tools/release_main.sh` (or `make release-main`) from committed `dev`; it rebuilds `main`'s tree from the allowlist without touching the working tree. Add `--push` to push `dev`, push a `release/main-<dev-sha>` branch, and open a PR into `main` (`main` is protected — PR + required checks, never pushed directly).
 
 ## Critical hazard
 
