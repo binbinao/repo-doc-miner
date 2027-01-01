@@ -12,6 +12,11 @@ repo topology / architecture map and docs", "write onboarding docs from
 the codebase", or any similar request where the deliverable is a
 coordinated doc set derived from reading the current repository.
 
+**v3.4 adds opt-in extras** that share the same output folder and
+evidence: a self-contained HTML slide deck (`deck.html`, `--deck`) and a
+six-column CSV file manifest (`manifest.csv`, `--manifest`). Both are
+off by default and validated by the smoke harness.
+
 **v3 adds a pre-mining assessment stage** that runs before the topology
 map is produced: an opt-in `Phase -1` that answers four questions — "is
 this repo worth mining, who is this for, where should I start reading,
@@ -48,7 +53,9 @@ human then refines the detected edges by reading the most important manifests.
 │       ├── README.md              # navigation hub
 │       ├── assess.md              # NEW v3 (Phase -1): pre-mining assessment deliverable
 │       ├── _audience_block.md     # NEW v3 (Phase -1): audience-prefix fragment
-│       └── _flavor_strip.md       # contract for the implemented --flavor blocks
+│       ├── _flavor_strip.md       # contract for the implemented --flavor blocks
+│       ├── deck.html              # optional self-contained HTML slide deck (--deck)
+│       └── manifest.csv           # optional CSV inventory of generated files (--manifest)
 ├── references/                    # Loaded on demand during writing
 │   ├── topology_method.md         # the two-stage methodology + how to extend
 │   ├── doc_outlines.md            # canonical section-by-section outlines
@@ -60,7 +67,7 @@ human then refines the detected edges by reading the most important manifests.
 │   └── edge_refinement.md         # NEW v3 (Phase 2): how to verify and refine auto-detected edges
 ├── scripts/
 │   ├── gen_topology.py            # scan a repo → Mermaid topology + inventory; --dry-run, --summary
-│   ├── scaffold_docs.py           # create docs/guides/ and materialize templates; --assess, --audience
+│   ├── scaffold_docs.py           # create docs/guides/ and materialize templates; --assess, --audience, --deck, --manifest
 │   ├── smoke.py                   # NEW v3 (Phase 2): codified safe smoke + Phase-5 checks
 │   └── _env.sh                    # NEW v3 (Phase 3): sourceable REPO_DOC_MINER_HOME exporter
 └── LICENSE
@@ -90,7 +97,7 @@ The skill will:
 
 1. **Generate the topology** with `scripts/gen_topology.py` (Phase 1), then refine the detected edges.
 2. **Deep-dive modules along the edges** to gather grounded evidence (Phase 2).
-3. **Draft and write** the four documents plus the `README.md` hub via the templates (Phases 3–4).
+3. **Draft and write** the four documents plus the `README.md` hub via the templates (Phases 3–4); optionally add the HTML deck (`--deck`) and CSV manifest (`--manifest`).
 4. **Validate** snippet fidelity, edge reality, and Markdown rendering (Phase 5), then hand over (Phase 6).
 
 You can also run the generators manually:
@@ -102,10 +109,11 @@ python scripts/gen_topology.py <repo-root> \
     --out <repo-root>/docs/guides/topology.md \
     [--max-edges 200]
 
-# Phase 4: scaffold the five doc skeletons (fills {{PROJECT_NAME}};
+# Phase 4: scaffold the five core doc skeletons (fills {{PROJECT_NAME}};
 # existing files are skipped unless --force is given)
 python scripts/scaffold_docs.py <repo-root> \
-    --project-name "<DisplayName>" [--out docs/guides] [--force]
+    --project-name "<DisplayName>" [--out docs/guides] [--force] \
+    [--assess] [--audience <NAME>] [--deck] [--manifest]
 ```
 
 ## Design Principles
@@ -114,7 +122,7 @@ python scripts/scaffold_docs.py <repo-root> \
 - **Edge-ordered reading** — understand a single source of truth before its synced copies.
 - **Ground every claim in code** — file paths and symbol names accompany every feature description.
 - **Prefer real snippets** from `examples/` or tests, capped at ~30 lines.
-- **Cross-link** the five files so any one of them is a valid entry point.
+- **Cross-link** the generated files so any one of them is a valid entry point.
 - **Mark unresolved gaps** with `TODO(doc-miner)` instead of fabricating behavior.
 
 See `SKILL.md` for the full eight-phase workflow (Phase -1, then Phase 0–6; Phase -1 is opt-in) and

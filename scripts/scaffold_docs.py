@@ -17,7 +17,13 @@ When --audience is passed, prepends the ``_audience_block.md`` fragment
 (with ``{{AUDIENCE}}`` and ``{{PROJECT_NAME}}`` substituted) to the four
 non-hub generated docs (topology, developer_guide, user_guide, tutorial)
 and, when --assess is also set, to ``assess.md``. ``README.md`` is the hub
-and is never prefixed.
+and is never prefixed. For the optional HTML deck, --audience inserts an
+``<!-- audience: NAME -->`` marker and a cover badge instead.
+
+When --deck is passed, additionally materializes the self-contained
+``deck.html`` slide template. When --manifest is passed, additionally
+materializes ``manifest.csv`` with rows filtered to the deliverables that
+were actually generated in this run.
 
 Existing template files in the output directory are left untouched unless
 --force is supplied, so a Phase-1 topology.md is never clobbered.
@@ -31,20 +37,25 @@ Usage
         [--assess] \
         [--audience NAME] \
         [--flavor FLAVOR_NAME] \
-        [--lang {bilingual,en,zh}]
+        [--lang {bilingual,en,zh}] \
+        [--deck] \
+        [--manifest]
 
 Exit codes
 ----------
     0  success (files written and/or skipped)
     1  repo root does not exist, the templates directory is missing,
-       or --assess is set and the assess.md template is missing
+       or --assess / --deck / --manifest is set and its template is missing
 """
 
 from __future__ import annotations
 
 import argparse
+import csv
+import io
 import re
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 TEMPLATE_FILES = (
@@ -59,6 +70,21 @@ TEMPLATE_FILES = (
 # table) plus four spokes. The Phase -1 audience block is prepended to the
 # spokes only; the hub stays unprefixed so a re-run sees the same block.
 HUB_FILE = "README.md"
+
+# Optional deliverables materialized by their own opt-in flags.
+ASSESS_FILE = "assess.md"
+DECK_FILE = "deck.html"
+MANIFEST_FILE = "manifest.csv"
+
+MANIFEST_COLUMNS = (
+    "file",
+    "role",
+    "audience",
+    "core_content",
+    "key_sections",
+    "related_files",
+)
+MANIFEST_FILE_INDEX = MANIFEST_COLUMNS.index("file")
 
 # `<!-- flavor: NAME --> ... <!-- /flavor: NAME -->` blocks. The
 # backreference ensures a close marker must repeat its open marker's name,
@@ -200,6 +226,116 @@ def _rewrite_h2(text: str, lang: str) -> str:
     return "\n".join(lines)
 
 
+_HTML_HEADING_RE = re.compile(
+    r"(<(?:title|h[1-6])(?:\s[^>]*)?>)(.*?)(</(?:title|h[1-6])>)",
+    re.IGNORECASE | re.DOTALL,
+)
+
+
+def _rewrite_html_headings(text: str, lang: str) -> str:
+    """Rewrite bilingual HTML ``<title>`` and ``<h1>–<h6>`` headings.
+
+    Follows the same convention as ``_rewrite_h2``: a heading inner text
+    whose right half of the last `` / `` contains CJK is bilingual. For
+    ``en`` the English left half is kept; for ``zh`` the right half is
+    kept; ``bilingual`` is a no-op; pure-English headings pass through.
+    """
+    if lang == "bilingual":
+        return text
+
+    def _repl(match: re.Match) -> str:
+        open_tag, inner, close_tag = match.group(1), match.group(2), match.group(3)
+        prefix = ""
+        body = inner
+        if body.startswith("{{PROJECT_NAME}}"):
+            prefix = "{{PROJECT_NAME}}"
+            body = body[len(prefix) :]
+        idx = body.rfind(" / ")
+        if idx == -1 or not _has_cjk(body[idx + 3 :]):
+            return match.group(0)
+        if lang == "en":
+            kept = prefix + body[:idx]
+        else:
+            lead = re.match(r"^(\s*[—–-]\s*)", body)
+            kept = prefix + (lead.group(1) if lead else "") + body[idx + 3 :]
+        return open_tag + kept + close_tag
+
+    return _HTML_HEADING_RE.sub(_repl, text)
+
+
+def _render_deck(
+    source: str,
+    project_name: str,
+    audience_name: str | None,
+    keep_flavor: str,
+    lang: str,
+) -> str:
+    """Render the HTML deck template for the given options."""
+    text = _strip_flavors(source, keep_flavor)
+    text = _rewrite_html_headings(text, lang)
+    text = text.replace("{{PROJECT_NAME}}", project_name)
+    badge = f"Audience · {audience_name}" if audience_name else ""
+    text = text.replace("{{AUDIENCE_BADGE}}", badge)
+    if audience_name:
+        marker = f"<!-- audience: {audience_name} -->"
+        text = re.sub(
+            r"(<body[^>]*>)",
+            lambda m: m.group(1) + "\n" + marker,
+            text,
+            count=1,
+        )
+    return text
+
+
+def _render_manifest(source: str, write_assess: bool, write_deck: bool) -> str:
+    """Filter the manifest template rows to the deliverables written this run."""
+    rows = list(csv.reader(io.StringIO(source)))
+    if not rows:
+        return ""
+    optional = {
+        ASSESS_FILE: write_assess,
+        DECK_FILE: write_deck,
+    }
+    kept = [rows[0]]
+    for row in rows[1:]:
+        if not row:
+            continue
+        name = row[MANIFEST_FILE_INDEX]
+        if name in optional and not optional[name]:
+            continue
+        kept.append(row)
+    buf = io.StringIO()
+    writer = csv.writer(buf, lineterminator="\n")
+    writer.writerows(kept)
+    return buf.getvalue()
+
+
+def _write_optional(
+    *,
+    templates_dir: Path,
+    out_dir: Path,
+    filename: str,
+    flag: str,
+    force: bool,
+    render: Callable[[str], str],
+    written: list[str],
+    skipped: list[str],
+) -> None:
+    """Write one optional template, honoring skip-if-exists and --force."""
+    src = templates_dir / filename
+    if not src.is_file():
+        raise FileNotFoundError(f"{flag} requested but {src} is missing")
+    dst = out_dir / filename
+    if dst.exists() and not force:
+        skipped.append(filename)
+        print(f"  skipped (exists): {dst}")
+        return
+    text = render(src.read_text(encoding="utf-8"))
+    dst.write_text(text, encoding="utf-8")
+    written.append(filename)
+    print(f"  wrote {dst}")
+
+
 def locate_templates_dir() -> Path:
     """Resolve the templates directory relative to this script's location."""
     here = Path(__file__).resolve().parent
@@ -221,6 +357,9 @@ def materialize(
     audience_prefix: str | None = None,
     keep_flavor: str = "general",
     lang: str = "bilingual",
+    write_deck: bool = False,
+    audience_name: str | None = None,
+    write_manifest: bool = False,
 ) -> tuple[list[str], list[str]]:
     """Write the missing templates; return (written, skipped) file names.
 
@@ -271,27 +410,58 @@ def materialize(
         print(f"  wrote {dst}")
 
     if write_assess:
-        assess_src = templates_dir / "assess.md"
-        assess_dst = out_dir / "assess.md"
-        if not assess_src.is_file():
-            raise FileNotFoundError(
-                f"--assess requested but {assess_src} is missing"
-            )
-        if assess_dst.exists() and not force:
-            skipped.append("assess.md")
-            print(f"  skipped (exists): {assess_dst}")
-        else:
-            text = assess_src.read_text(encoding="utf-8").replace(
-                "{{PROJECT_NAME}}", project_name
-            )
+        def _render_assess(text: str) -> str:
+            text = text.replace("{{PROJECT_NAME}}", project_name)
             if audience_prefix:
                 text = audience_prefix + text
             text = _strip_flavors(text, keep_flavor)
             text = _rewrite_h1(text, lang, project_name)
-            text = _rewrite_h2(text, lang)
-            assess_dst.write_text(text, encoding="utf-8")
-            written.append("assess.md")
-            print(f"  wrote {assess_dst}")
+            return _rewrite_h2(text, lang)
+
+        _write_optional(
+            templates_dir=templates_dir,
+            out_dir=out_dir,
+            filename=ASSESS_FILE,
+            flag="--assess",
+            force=force,
+            render=_render_assess,
+            written=written,
+            skipped=skipped,
+        )
+
+    if write_deck:
+        _write_optional(
+            templates_dir=templates_dir,
+            out_dir=out_dir,
+            filename=DECK_FILE,
+            flag="--deck",
+            force=force,
+            render=lambda source: _render_deck(
+                source,
+                project_name,
+                audience_name,
+                keep_flavor,
+                lang,
+            ),
+            written=written,
+            skipped=skipped,
+        )
+
+    if write_manifest:
+        _write_optional(
+            templates_dir=templates_dir,
+            out_dir=out_dir,
+            filename=MANIFEST_FILE,
+            flag="--manifest",
+            force=force,
+            render=lambda source: _render_manifest(
+                source,
+                write_assess,
+                write_deck,
+            ),
+            written=written,
+            skipped=skipped,
+        )
 
     return written, skipped
 
@@ -349,11 +519,24 @@ def main(argv: list[str] | None = None) -> int:
         default="bilingual",
         choices=["bilingual", "en", "zh"],
         help=("Pick the H1/H2 heading language for the 5 core templates and "
-              "the optional assess.md. Default: 'bilingual' (leave template "
+              "the optional assess.md, and the HTML title/headings of the "
+              "optional deck.html. Default: 'bilingual' (leave template "
               "headings unchanged). 'en' drops the Chinese half; 'zh' keeps "
               "the Chinese half (with the heading numbering prefix). "
               "H2+ bilingual headings follow `## N. English / 中文`; "
               "pure-English headings are never rewritten."),
+    )
+    parser.add_argument(
+        "--deck",
+        action="store_true",
+        help="Additionally materialize the self-contained HTML slide deck "
+             "(deck.html). Default: off.",
+    )
+    parser.add_argument(
+        "--manifest",
+        action="store_true",
+        help="Additionally materialize the CSV file manifest (manifest.csv). "
+             "Default: off.",
     )
     args = parser.parse_args(argv)
 
@@ -394,16 +577,25 @@ def main(argv: list[str] | None = None) -> int:
                                        args.project_name, args.force,
                                        write_assess=args.assess,
                                        audience_prefix=audience_prefix,
-                                       keep_flavor=args.flavor, lang=args.lang)
+                                       keep_flavor=args.flavor, lang=args.lang,
+                                       write_deck=args.deck,
+                                       audience_name=args.audience,
+                                       write_manifest=args.manifest)
     except FileNotFoundError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
     print(f"Done. {len(written)} written, {len(skipped)} skipped.")
-    if args.assess:
-        assess_status = ("written" if "assess.md" in written
-                         else "skipped" if "assess.md" in skipped
-                         else "missing template")
-        print(f"  assess.md: {assess_status}.")
+    for enabled, name in (
+        (args.assess, ASSESS_FILE),
+        (args.deck, DECK_FILE),
+        (args.manifest, MANIFEST_FILE),
+    ):
+        if not enabled:
+            continue
+        status = ("written" if name in written
+                  else "skipped" if name in skipped
+                  else "missing template")
+        print(f"  {name}: {status}.")
     print("Next: fill the {{...}} placeholders per SKILL.md workflow.")
     return 0
 

@@ -1,0 +1,9 @@
+file,role,audience,core_content,key_sections,related_files
+README.md,Guide hub / navigation index,Everyone,{{README_CORE_CONTENT}},{{README_KEY_SECTIONS}},assess.md;topology.md;developer_guide.md;user_guide.md;tutorial.md;deck.html;manifest.csv
+assess.md,Pre-mining assessment,Everyone,{{ASSESS_CORE_CONTENT}},{{ASSESS_KEY_SECTIONS}},README.md;topology.md;developer_guide.md;user_guide.md;tutorial.md
+topology.md,Repository topology map,Everyone,{{TOPOLOGY_CORE_CONTENT}},{{TOPOLOGY_KEY_SECTIONS}},README.md;developer_guide.md;user_guide.md;tutorial.md
+developer_guide.md,Developer guide,Framework developers / contributors,{{DEVELOPER_GUIDE_CORE_CONTENT}},{{DEVELOPER_GUIDE_KEY_SECTIONS}},topology.md;user_guide.md
+user_guide.md,User guide,End users / applied engineers,{{USER_GUIDE_CORE_CONTENT}},{{USER_GUIDE_KEY_SECTIONS}},README.md;developer_guide.md;tutorial.md
+tutorial.md,From beginner to expert tutorial,Learners,{{TUTORIAL_CORE_CONTENT}},{{TUTORIAL_KEY_SECTIONS}},user_guide.md;developer_guide.md;topology.md
+deck.html,Interactive slide deck,Everyone,{{DECK_CORE_CONTENT}},{{DECK_KEY_SECTIONS}},README.md;topology.md;developer_guide.md;user_guide.md;tutorial.md;manifest.csv
+manifest.csv,File manifest,Everyone,{{MANIFEST_CORE_CONTENT}},{{MANIFEST_KEY_SECTIONS}},README.md;assess.md;topology.md;developer_guide.md;user_guide.md;tutorial.md;deck.html

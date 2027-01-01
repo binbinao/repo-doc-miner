@@ -1,7 +1,7 @@
 ---
 name: repo-doc-miner
-description: Mine an existing Git repository using a two-stage "topology-first → module-deep-dive" method and generate a coordinated **five-file** Markdown doc set — a repo topology map (Mermaid), developer guide, user guide, from-beginner-to-expert tutorial, and a navigation `README.md` — saved into the repository's `docs/guides/` folder. Use this skill when the user asks to "dig into / mine / analyze this project and produce documentation", "generate a repo topology / architecture map and docs", "write onboarding docs from the codebase", or any similar request where the deliverable is a coordinated doc set derived from reading the current repository.
-version: 3.3.0
+description: Mine an existing Git repository using a two-stage "topology-first → module-deep-dive" method and generate a coordinated **five-file** Markdown doc set — a repo topology map (Mermaid), developer guide, user guide, from-beginner-to-expert tutorial, and a navigation `README.md` — plus optional pre-mining assessment, self-contained HTML slide deck (`deck.html`), and CSV manifest (`manifest.csv`), saved into the repository's `docs/guides/` folder. Use this skill when the user asks to "dig into / mine / analyze this project and produce documentation", "generate a repo topology / architecture map and docs", "write onboarding docs from the codebase", or any similar request where the deliverable is a coordinated doc set derived from reading the current repository.
+version: 3.4.0
 ---
 
 # Repo Doc Miner (v3 — Topology-First + Pre-Mining Assessment)
@@ -15,7 +15,7 @@ Mine a Git repository and produce a coordinated set of Markdown documents ground
 
 This ordering is what lets the skill scale to very large repositories: a topology collapses O(N) files into an O(entity-type) structural view, and the dependency edges tell you *which* files to read and *in what order* — e.g. you must understand the single source of truth before reading its synced copies, otherwise you mistake a copy for an independent implementation.
 
-The final deliverables are: `topology.md` (the map), `developer_guide.md`, `user_guide.md`, `tutorial.md`, and a `README.md` navigation hub.
+The final deliverables are: `topology.md` (the map), `developer_guide.md`, `user_guide.md`, `tutorial.md`, and a `README.md` navigation hub. Optional opt-in extras share the same output folder: `assess.md` (`--assess`, Phase -1), a self-contained HTML slide deck `deck.html` (`--deck`), and a CSV file manifest `manifest.csv` (`--manifest`).
 
 ## Prerequisites
 
@@ -56,7 +56,7 @@ The eight phases (Phase -1, then Phase 0–6) below describe the **Full mode** w
 
 ### Full mode
 
-Default. Run the seven phases (Phase 0–6) in order; add Phase -1 only when the user opts in. Use when the user wants a complete, polished doc set derived from a non-trivial repository — roughly, one with enough substance to ground the 42 content sections plus 10 tutorial chapters (several real modules, a public API surface, tests or examples).
+Default. Run the seven phases (Phase 0–6) in order; add Phase -1 only when the user opts in. Opt-in extras (`assess.md`, `deck.html`, `manifest.csv`) are only produced when the user asks for them and their flags are passed. Use when the user wants a complete, polished doc set derived from a non-trivial repository — roughly, one with enough substance to ground the 42 content sections plus 10 tutorial chapters (several real modules, a public API surface, tests or examples).
 
 ### Lite mode (topology only)
 
@@ -94,7 +94,7 @@ Follow these eight phases in order (Phase -1, then Phase 0–6). Phase -1 is opt
 
 ### Phase -1 · Pre-Mining Assessment
 
-> **Add this only when the user opts in.** Two optional scaffolder flags drive the new behaviour: `--assess` materialises `assets/templates/assess.md`; `--audience NAME` prefixes the four non-hub generated docs (`topology.md`, `developer_guide.md`, `user_guide.md`, `tutorial.md`) with the audience block (`assets/templates/_audience_block.md`) and, when `--assess` is also set, prefixes `assess.md` itself. `README.md` is the hub and is **not** prefixed. Without either flag the skill behaves exactly as v2.
+> **Add this only when the user opts in.** Two optional scaffolder flags drive the new behaviour: `--assess` materialises `assets/templates/assess.md`; `--audience NAME` prefixes the four non-hub generated docs (`topology.md`, `developer_guide.md`, `user_guide.md`, `tutorial.md`) with the audience block (`assets/templates/_audience_block.md`) and, when `--assess` is also set, prefixes `assess.md` itself. `README.md` is the hub and is **not** prefixed. Without either flag the skill behaves exactly as v2. The optional `--deck` and `--manifest` flags are independent of Phase -1; see Phase 4.
 
 This phase answers four questions **before** any code is read or topology generated:
 
@@ -125,8 +125,8 @@ The `assess.md` file is the **first deliverable** of the new flow and is referen
 
 1. Determine the repository root (usually the workspace root).
 2. Choose the output directory. Default: `docs/guides/` under the repo root. If `docs/` does not exist, create `docs/guides/` anyway (it is a self-contained sub-folder and will not clash with Sphinx/MkDocs). Prefer an existing docs directory if it is clearly the convention of the repo.
-3. Confirm the five target files: `topology.md` (map), `developer_guide.md`, `user_guide.md`, `tutorial.md`, and a `README.md` navigation hub.
-4. Choose the workflow mode — **Full** (default, all five files), **Lite** (topology only), or **Progressive** (topology → user decides → continue) — per `## Workflow Variants`, and state it in the Phase 6 handover.
+3. Confirm the five core target files: `topology.md` (map), `developer_guide.md`, `user_guide.md`, `tutorial.md`, and a `README.md` navigation hub. Record which optional extras the user asked for: `assess.md` (`--assess`), `deck.html` (`--deck`), `manifest.csv` (`--manifest`).
+4. Choose the workflow mode — **Full** (default, all five core files; extras opt-in), **Lite** (topology only), or **Progressive** (topology → user decides → continue) — per `## Workflow Variants`, and state it in the Phase 6 handover.
 
 ### Phase 1 · Topology Generation (core deliverable)
 
@@ -197,23 +197,30 @@ Before writing prose, draft a one-screen outline for each of the four documents 
 - The **developer guide** covers architecture, every top-level module, runtime config, extension/contribution SOPs, and debugging tips, plus the entry-point map (§4.1) and the evaluator sections (test map, release policy, dependency risk, quality signals — §16–§19).
 - The **user guide** walks from installation to the most advanced user-facing feature, using API names that actually exist in the repo, and includes the novice sections (§1 pitch + non-goals, §18.1 error triage, §19 glossary, §20 getting help, §21 pitfalls).
 - The **tutorial** has 8–12 progressive chapters, each anchored in at least one real file from the repo.
+- If `--deck` will be used, plan the 8-slide deck outline in `references/doc_outlines.md` from the same evidence.
+- If `--manifest` will be used, plan the six-column manifest rows in `references/doc_outlines.md` (one row per generated file).
 
 ### Phase 4 · Writing
 
 Use the templates under `assets/templates/` as the structural scaffold, then fill them with repo-specific content. Run the scaffolder first to lay down skeletons:
 
 ```bash
-python scripts/scaffold_docs.py <repo-root> --project-name "<DisplayName>" [--out docs/guides] [--force]
+python scripts/scaffold_docs.py <repo-root> --project-name "<DisplayName>" \
+    [--out docs/guides] [--force] [--assess] [--audience NAME] \
+    [--flavor FLAVOR_NAME] [--lang {bilingual,en,zh}] \
+    [--deck] [--manifest]
 ```
 
-The scaffolder leaves any template file that already exists in the output directory untouched (it prints `skipped (exists)`) and writes only the missing ones, so the Phase-1 `topology.md` survives. Pass `--force` to overwrite all five files.
+The scaffolder leaves any template file that already exists in the output directory untouched (it prints `skipped (exists)`) and writes only the missing ones, so the Phase-1 `topology.md` survives. Pass `--force` to overwrite all generated files. `--deck` additionally materializes `deck.html`; `--manifest` additionally materializes `manifest.csv` with rows filtered to the deliverables actually generated in this run.
 
 Then edit each file in place. Follow these rules:
 
 - **Ground every claim in code**: when mentioning a function, class, or behavior, include the file path (relative to repo root) the first time it is introduced (e.g. `deepxde/model.py::Model.compile`).
 - **Prefer real code snippets** taken from `examples/` or tests; condense to ≤ ~30 lines. Preserve the original import style and function signatures; do not invent APIs.
 - **Lead with the topology**: `topology.md` is written first and referenced by the other four files; the developer guide can embed or link the Mermaid diagrams rather than re-drawing them.
-- **Cross-link all five files**: the tutorial references sections in the user guide; the developer guide references the user guide for API usage; `README.md` links the other four files.
+- **Cross-link all generated files**: the tutorial references sections in the user guide; the developer guide references the user guide for API usage; `README.md` links the other files; the deck links siblings and the manifest lists related files.
+- **Fill the optional HTML deck** when `--deck` was used: replace every `{{...}}` placeholder using Phase-2 evidence, keep the 8-slide order, keep the file self-contained (inline CSS/JS only; no CDN, Mermaid runtime, external fonts, images, scripts, or stylesheets; ordinary anchor links are fine), and follow the deck outline in `references/doc_outlines.md`.
+- **Fill the CSV manifest** when `--manifest` was used: replace the `core_content` and `key_sections` placeholders for each row in the repository's document language; keep the six English column headers and the row set exactly as generated; write semicolon-separated related files and quote fields containing commas, quotes, or newlines.
 - **Match the repo's host language**: if the existing `docs/` content is primarily Chinese, write in Chinese; primarily English, write in English; bilingual repositories default to the language of the user's current query.
 - **Keep each file self-contained**: duplicate a minimum amount of glossary/context so any one file can be opened first.
 - **Mark unresolved gaps explicitly** with `> TODO(doc-miner): ...` lines when evidence is insufficient; never fabricate behavior.
@@ -227,14 +234,15 @@ Before reporting completion:
 2. Run `rg "TODO\(doc-miner\)"` (requires ripgrep on the PATH) to surface unresolved gaps; either resolve them or list them in the final summary.
 3. Ensure every module mentioned in the developer guide actually exists (verify with whatever file-listing tool the agent has available, e.g. `search_file` if the host agent provides one).
 4. Confirm the topology's dependency edges are real by opening at least the 2–3 most important manifests.
-5. Confirm the five files render correctly as Markdown (headings monotonic, code fences closed, relative links valid, Mermaid blocks well-formed).
+5. Confirm the five core files render correctly as Markdown (headings monotonic, code fences closed, relative links valid, Mermaid blocks well-formed).
+6. If `deck.html` was generated, confirm it is self-contained (no external resource references) and has no leftover placeholders; if `manifest.csv` was generated, confirm it parses as CSV with the six-column header and its rows match the generated files. Run `python scripts/smoke.py --guides-dir <out> --strict` to check these gates mechanically.
 
 ### Phase 6 · Handover
 
 Produce a short final summary containing:
 
-- Absolute paths of the five generated files (incl. `topology.md`).
-- Line-count per file.
+- Absolute paths of the generated files (the five core files incl. `topology.md`, plus any opt-in `assess.md`, `deck.html`, `manifest.csv`).
+- Line-count per file (and row count for `manifest.csv`).
 - A coverage bullet list (which modules / examples made it in).
 - Any `TODO(doc-miner)` items the user still needs to fill.
 - Note: `topology.md` is incrementally updatable — re-running `scripts/gen_topology.py` later diffs structural changes as the repo evolves.
@@ -244,14 +252,14 @@ Produce a short final summary containing:
 ### scripts/
 
 - `scripts/gen_topology.py` — **new in v2.** Scans a repo, detects entity types and dependency edges, and writes a Mermaid-backed `topology.md` (structural graph + dependency-edge graph + entity inventory + per-module deep-dive scaffold). Heuristic but safe on arbitrary repos. Run it at the start of Phase 1. Accepts three opt-in flags: `--dry-run` (print detected counts + would-be output path without writing), `--summary` (print a 1-screen human summary of the detected inventory; the topology file is still written unless `--dry-run` is also set), and `--lang {bilingual,en,zh}` (H1/H2 heading language; default `bilingual`).
-- `scripts/scaffold_docs.py` — creates `<repo>/docs/guides/` and materializes the five document templates from `assets/templates/` with their `{{PROJECT_NAME}}` placeholder substituted (existing files are skipped unless `--force` is passed). Run at the start of Phase 4. Accepts `--assess` (materialise `assess.md`), `--audience NAME` (prefix the four non-hub docs with `_audience_block.md`), and `--flavor {general,pinn,cli,lib,monorepo}` (keep only the selected flavor's template blocks; `general` is the default and strips all of them; every flavor's blocks span all three content templates — the developer guide, user guide, and tutorial), and `--lang {bilingual,en,zh}` (H1/H2 heading language; default `bilingual`, with bilingual H2+ headings following the `## N. English / 中文` convention).
-- `scripts/smoke.py` — **Phase 2.** Codified AGENTS.md "safe smoke test" plus Phase-5 checks. Run after any change to `gen_topology.py` or `scaffold_docs.py` to confirm the scaffolder + topology pipeline still produces a non-empty output and the published templates are well-formed. Exits 0 on success; supports `--check-only` (skip scaffolder writes) and `--strict` (publish-gate on pending placeholders and `<angle-bracket>` slots).
+- `scripts/scaffold_docs.py` — creates `<repo>/docs/guides/` and materializes the five core document templates from `assets/templates/` with their `{{PROJECT_NAME}}` placeholder substituted (existing files are skipped unless `--force` is passed). Run at the start of Phase 4. Accepts `--assess` (materialise `assess.md`), `--audience NAME` (prefix the four non-hub docs with `_audience_block.md`; for `deck.html` add a cover badge and `<!-- audience: NAME -->` marker), `--flavor {general,pinn,cli,lib,monorepo}` (keep only the selected flavor's template blocks; `general` is the default and strips all of them; every flavor's blocks span all three content templates — the developer guide, user guide, and tutorial; the convention also applies to the HTML deck), `--lang {bilingual,en,zh}` (H1/H2 heading language for Markdown plus `<title>`/heading elements of `deck.html`; default `bilingual`, with bilingual H2+ headings following the `## N. English / 中文` convention), `--deck` (materialize the self-contained HTML slide deck `deck.html`), and `--manifest` (materialize `manifest.csv` with rows filtered to the deliverables actually generated).
+- `scripts/smoke.py` — **Phase 2.** Codified AGENTS.md "safe smoke test" plus Phase-5 checks. Run after any change to `gen_topology.py` or `scaffold_docs.py` to confirm the scaffolder + topology pipeline still produces a non-empty output and the published templates are well-formed. Exits 0 on success; supports `--check-only` (skip scaffolder writes) and `--strict` (publish-gate on pending placeholders and `<angle-bracket>` slots; also validates optional `deck.html` self-containment and `manifest.csv` structure/file-set consistency).
 - `scripts/_env.sh` — **Phase 3.** Sourceable shell snippet that exports `REPO_DOC_MINER_HOME` (the directory containing this skill). Use when invoking the skill's scripts from outside the skill root: `source /path/to/repo-doc-miner/scripts/_env.sh && python "$REPO_DOC_MINER_HOME/scripts/scaffold_docs.py" <repo-root>`. No runtime dependency — purely a path helper.
 - `scripts/check_resources.py` — **Phase 5.** Drift detector: cross-checks SKILL.md's `## Resources` section against the actual files under `assets/templates/`, `references/`, and `scripts/`. Always exits 0; the report is informational. Use to spot drift after adding a new template or reference.
 
 ### assets/templates/
 
-Markdown skeletons carrying a fixed section schema. Use them as the literal starting point for each file; do **not** rewrite them from scratch. Replace every `{{PLACEHOLDER}}` with repo-specific content harvested in Phase 2.
+Templates carrying a fixed section schema (Markdown skeletons for the doc set, plus the optional HTML deck and CSV manifest templates). Use them as the literal starting point for each file; do **not** rewrite them from scratch. Replace every `{{PLACEHOLDER}}` with repo-specific content harvested in Phase 2.
 
 - `assets/templates/topology.md` — **new in v2.** The architecture-map scaffold (Mermaid blocks + inventory table + per-module sections).
 - `assets/templates/developer_guide.md` — 19-section schema (overview → architecture → entry-point map → module tours → test map → release policy → dependency risk → quality signals → extension SOPs → debugging).
@@ -261,15 +269,17 @@ Markdown skeletons carrying a fixed section schema. Use them as the literal star
 - `assets/templates/assess.md` — **Phase -1 deliverable.** Materialised only when the scaffolder is invoked with `--assess`. The agent fills in suitability score, audience, reading path, and verdict before any of the other docs are written.
 - `assets/templates/_audience_block.md` — **Phase -1 fragment.** Prepended to the four non-hub generated docs (and to `assess.md` when `--assess` is also set) when the scaffolder is invoked with `--audience NAME`. `README.md` is the hub and is never prefixed.
 - `assets/templates/_flavor_strip.md` — **Flavor contract.** Documents the implemented `--flavor FLAVOR_NAME` marker convention, reserved names, shipped blocks, and maintenance steps. The scaffolder applies the convention to templates at runtime; it does not parse this contract file.
+- `assets/templates/deck.html` — **Optional deck deliverable.** Self-contained HTML slide deck template (inline CSS/JS, no external resources), materialized only when the scaffolder is invoked with `--deck`.
+- `assets/templates/manifest.csv` — **Optional manifest deliverable.** CSV template listing the generated deliverables (six English columns: `file`, `role`, `audience`, `core_content`, `key_sections`, `related_files`), materialized only when the scaffolder is invoked with `--manifest`; optional assessment/deck rows are filtered to the files actually generated.
 
 ### references/
 
 Loaded into context on demand.
 
 - `references/topology_method.md` — **new in v2.** The two-stage methodology: why topology-first scales to large repos, how to detect entity types and edges, and a reusable process you can apply to any repository.
-- `references/doc_outlines.md` — canonical section-by-section outlines, with guidance on what each section must contain and how to source the evidence.
+- `references/doc_outlines.md` — canonical section-by-section outlines (including the optional 8-slide `deck.html` outline and the `manifest.csv` schema), with guidance on what each section must contain and how to source the evidence.
 - `references/evidence_checklist.md` — the minimum set of files and symbols to read during Phase 2, grouped by repo flavor (Python ML library, Python CLI, Node web app, Rust crate, Go service). Updated to be edge-ordered.
-- `references/writing_style.md` — writing-style conventions (tone, bilingual rules, code-citation format, TODO markers).
+- `references/writing_style.md` — writing-style conventions (tone, bilingual rules, code-citation format, TODO markers, plus HTML-deck and CSV-manifest rules).
 - `references/suitability_signals.md` — **Phase -1.** Worth-mining rubric: six 0–2 signals rescaled to a 0–5 score, four hard vetoes, and a "skip — and why" branch.
 - `references/audience_profiling.md` — **Phase -1.** Six-bucket reader taxonomy (first-time-end-user, applied-engineer, contributor, auditor, learner, integrator) and the on-disk signals that suggest each.
 - `references/reading_path_suggestions.md` — **Phase -1.** Deterministic (audience × suitability-band) → entry-point matrix.
@@ -283,6 +293,8 @@ Loaded into context on demand.
 - Mistaking a synced copy for an independent implementation because you read it before its source. Always follow `source → copy` edges.
 - Clobbering existing `docs/` content. Always write into a dedicated sub-folder (`docs/guides/` by default).
 - Forgetting to produce the navigation `README.md`; without it the other four files feel disconnected.
+- **Leaving external resources in the deck.** `deck.html` must be self-contained: no CDN scripts/styles, external fonts, remote images, iframes, or CSS `url(http…)`/`@import`. The smoke harness rejects external resource references.
+- **Letting `manifest.csv` drift from the generated files.** Do not add rows for files that were not generated or drop rows for files that were; the row set must match the actual deliverables in the output directory.
 - **Mining a repo with no git history.** `gen_topology.py` reads the working tree but the vitality signal uses `git log -1 --format=%ct`; if the repo is not a Git repo or has no commits, that signal scores 0. Do not assume the rest of the file is broken — the on-disk tree is still valid; only Vitality is 0.
 - **Mining a pure-docs repo (no code).** The topology will be empty or near-empty; the entity inventory will show 0 modules. The prose docs will be of limited value. If the user asks, recommend `--assess` (the suitability rubric's "Test/example presence" signal will mark it Low and the verdict will say "skip — and why").
 - **Mining a > 10k-file repo.** `gen_topology.py`'s `--max-entities` defaults to 500; `--max-edges` defaults to 200. Above these the script truncates (the edge cap always warns on stderr; the entity cap warns only under `--verbose`). Either pass higher caps (`--max-entities 2000 --max-edges 800`) or pre-warn the user that the topology is partial.

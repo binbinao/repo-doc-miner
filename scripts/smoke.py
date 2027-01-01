@@ -20,7 +20,8 @@ Policy
 ------
 The placeholder checks have two tiers. The scaffolder contract always
 applies: the placeholders `scaffold_docs.py` substitutes itself
-(`{{PROJECT_NAME}}`, `{{AUDIENCE}}`) must not survive. Every other
+(`{{PROJECT_NAME}}`, `{{AUDIENCE}}`, `{{AUDIENCE_BADGE}}`) must not
+survive. Every other
 `{{...}}` placeholder and every `<...>` slot is filled in by hand during
 Phase 4 / Phase 3, so it is reported as `[INFO]` and only fails under
 `--strict`. Placeholder names may contain digits (`{{ALIAS_1}}`,
@@ -57,6 +58,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import csv
 import hashlib
 import io
 import re
@@ -89,7 +91,9 @@ for _aux_path in (
 # in by the agent during Phase 4 and is expected to survive scaffolding
 # untouched. Membership is exact so that e.g. `{{PRIMARY_AUDIENCE}}` (from
 # `assets/templates/assess.md`) is not mistaken for `{{AUDIENCE}}`.
-SCAFFOLDER_PLACEHOLDERS = frozenset({"{{PROJECT_NAME}}", "{{AUDIENCE}}"})
+SCAFFOLDER_PLACEHOLDERS = frozenset(
+    {"{{PROJECT_NAME}}", "{{AUDIENCE}}", "{{AUDIENCE_BADGE}}"}
+)
 PLACEHOLDER_RE = re.compile(r"\{\{[A-Z0-9_]+\}\}")
 TODO_MARKER = "TODO(doc-miner)"
 TODO_DIRECTIVE_RE = re.compile(
@@ -201,6 +205,68 @@ def _project_names_for_template(source: str, text: str) -> set[str]:
     return names
 
 
+def _deck_project_names(source: str, text: str) -> set[str]:
+    """Infer project names that could have produced a deck's headings."""
+    forms: set[str] = set()
+    for match in scaffold_docs._HTML_HEADING_RE.finditer(source):
+        inner = match.group(2)
+        if "{{PROJECT_NAME}}" not in inner:
+            continue
+        forms.add(inner)
+        for language in ("en", "zh"):
+            rendered = scaffold_docs._rewrite_html_headings(
+                f"<h1>{inner}</h1>", language
+            )
+            forms.add(rendered[len("<h1>") : -len("</h1>")])
+    names: set[str] = set()
+    for match in scaffold_docs._HTML_HEADING_RE.finditer(text):
+        inner = match.group(2)
+        for form in forms:
+            prefix, suffix = form.split("{{PROJECT_NAME}}", 1)
+            if inner.startswith(prefix) and inner.endswith(suffix):
+                name = inner[len(prefix) : len(inner) - len(suffix)] if suffix else inner[len(prefix) :]
+                if name:
+                    names.add(name)
+    return names
+
+
+def _is_pristine_deck(source: str, text: str) -> bool:
+    """Return True if ``text`` is a byte-identical render of the deck template."""
+    audience_match = re.search(r"<!-- audience: (.+?) -->", text)
+    audience_name = audience_match.group(1) if audience_match else None
+    for project_name in _deck_project_names(source, text):
+        for flavor in ("general", "pinn", "cli", "lib", "monorepo"):
+            for language in ("bilingual", "en", "zh"):
+                rendered = scaffold_docs._render_deck(
+                    source, project_name, audience_name, flavor, language
+                )
+                if rendered == text:
+                    return True
+    return False
+
+
+def _is_pristine_manifest(source: str, text: str) -> bool:
+    """Return True if ``text`` is a byte-identical render of the manifest."""
+    try:
+        rows = list(csv.reader(io.StringIO(text)))
+    except csv.Error:
+        return False
+    width = len(scaffold_docs.MANIFEST_COLUMNS)
+    file_index = scaffold_docs.MANIFEST_FILE_INDEX
+    files = {row[file_index] for row in rows[1:] if len(row) == width and row[file_index]}
+    if scaffold_docs.MANIFEST_FILE not in files:
+        return False
+    try:
+        rendered = scaffold_docs._render_manifest(
+            source,
+            scaffold_docs.ASSESS_FILE in files,
+            scaffold_docs.DECK_FILE in files,
+        )
+    except csv.Error:
+        return False
+    return rendered == text
+
+
 def _is_pristine_scaffold(path: Path, text: str) -> bool:
     """Return True only for byte-identical current-scaffolder output."""
     template = REPO / "assets" / "templates" / path.name
@@ -208,6 +274,10 @@ def _is_pristine_scaffold(path: Path, text: str) -> bool:
         return False
 
     source = template.read_text(encoding="utf-8")
+    if path.name == scaffold_docs.DECK_FILE:
+        return _is_pristine_deck(source, text)
+    if path.name == scaffold_docs.MANIFEST_FILE:
+        return _is_pristine_manifest(source, text)
     audience_prefix = ""
     audience_match = re.match(r"<!-- audience: (.+?) -->\n", text)
     if audience_match:
@@ -641,6 +711,161 @@ def _safe_smoke(*, write: bool, keep_tmp: bool = False, strict: bool = False,
     return failures
 
 
+_EXTERNAL_TAG_RE = re.compile(
+    r"<(?:script|link|img|iframe|source|video|audio|embed|object)\b[^>]*"
+    r"\b(?:src|href|data)\s*=\s*[\"']\s*(?:https?:)?//",
+    re.IGNORECASE,
+)
+_EXTERNAL_CSS_RE = re.compile(
+    r"(?:url\(\s*[\"']?|@import\s+(?:url\(\s*)?[\"']?)\s*(?:https?:)?//",
+    re.IGNORECASE,
+)
+
+
+def _deck_external_resource_problems(text: str) -> list[str]:
+    problems: list[str] = []
+    if _EXTERNAL_TAG_RE.search(text):
+        problems.append("external resource attribute")
+    if _EXTERNAL_CSS_RE.search(text):
+        problems.append("external CSS resource")
+    return problems
+
+
+def _placeholder_gate(name: str, text: str, pristine: bool, strict: bool) -> int:
+    """Pristine-aware placeholder/TODO gate shared by md, deck, and manifest."""
+    failures = 0
+    publish_ready = not pristine and _real_todo_markers(text) == 0
+    found = _placeholder_residue(text)
+    broken = [p for p in found if p in SCAFFOLDER_PLACEHOLDERS]
+    pending = [p for p in found if p not in SCAFFOLDER_PLACEHOLDERS]
+    if broken:
+        _print(f"{name}: no leftover placeholders", False, f"scaffolder placeholder survived: {broken}")
+        failures += 1
+    elif strict and pending and publish_ready:
+        _print(f"{name}: no leftover placeholders", False, f"found {pending}")
+        failures += 1
+    else:
+        _print(f"{name}: no leftover placeholders", True)
+    if pending:
+        state = "untouched scaffold" if pristine else "pending fill-in"
+        print(f"[INFO] {name}: {len(pending)} Phase-4 placeholder(s) ({state})")
+        if strict and not pristine and _real_todo_markers(text):
+            print(
+                f"[WARN] {name}: skipped {len(pending)} placeholder(s) "
+                "because real TODO(doc-miner) directives mark the file as "
+                "not publish-ready"
+            )
+    return failures
+
+
+def _deck_checks(path: Path, strict: bool) -> int:
+    """Phase-5 checks for the self-contained HTML deck."""
+    failures = 0
+    text = path.read_text(encoding="utf-8")
+    pristine = _is_pristine_scaffold(path, text)
+    failures += _placeholder_gate(path.name, text, pristine, strict)
+
+    problems = _deck_external_resource_problems(text)
+    if problems:
+        _print(
+            f"{path.name}: self-contained (no external resources)",
+            False,
+            "; ".join(problems),
+        )
+        failures += 1
+    else:
+        _print(f"{path.name}: self-contained (no external resources)", True)
+
+    todo = _real_todo_markers(text)
+    if todo:
+        print(
+            f"[INFO] {path.name}: {todo} real TODO(doc-miner) directive(s) "
+            "(expected before Phase 4 fill-in)"
+        )
+    return failures
+
+
+def _manifest_checks(path: Path, guides_dir: Path, strict: bool) -> int:
+    """Phase-5 checks for the CSV file manifest."""
+    failures = 0
+    text = path.read_text(encoding="utf-8")
+    try:
+        rows = list(csv.reader(io.StringIO(text), strict=True))
+    except csv.Error as exc:
+        _print(f"{path.name}: parses as CSV", False, str(exc))
+        return 1
+    _print(f"{path.name}: parses as CSV", True)
+
+    header = tuple(rows[0]) if rows else ()
+    header_ok = header == scaffold_docs.MANIFEST_COLUMNS
+    if header_ok:
+        _print(f"{path.name}: header matches expected columns", True)
+    else:
+        _print(
+            f"{path.name}: header matches expected columns",
+            False,
+            f"found {list(header)}",
+        )
+        failures += 1
+
+    width = len(scaffold_docs.MANIFEST_COLUMNS)
+    data = rows[1:]
+    bad_width = [i + 2 for i, row in enumerate(data) if len(row) != width]
+    if bad_width:
+        _print(f"{path.name}: every row has {width} fields", False, f"rows {bad_width}")
+        failures += 1
+    else:
+        _print(f"{path.name}: every row has {width} fields", True)
+
+    file_index = scaffold_docs.MANIFEST_FILE_INDEX
+    files = [
+        row[file_index].strip()
+        for row in data
+        if len(row) == width and row[file_index].strip()
+    ]
+    duplicates = sorted({name for name in files if files.count(name) > 1})
+    if duplicates:
+        _print(f"{path.name}: file names unique", False, f"duplicate: {duplicates}")
+        failures += 1
+    else:
+        _print(f"{path.name}: file names unique", True)
+
+    expected = {
+        name
+        for name in (
+            *scaffold_docs.TEMPLATE_FILES,
+            scaffold_docs.ASSESS_FILE,
+            scaffold_docs.DECK_FILE,
+            scaffold_docs.MANIFEST_FILE,
+        )
+        if (guides_dir / name).is_file()
+    }
+    actual = set(files)
+    missing = sorted(expected - actual)
+    ghost = sorted(actual - expected)
+    if missing or ghost:
+        detail = []
+        if missing:
+            detail.append(f"missing rows: {missing}")
+        if ghost:
+            detail.append(f"rows for absent files: {ghost}")
+        _print(f"{path.name}: rows match generated files", False, "; ".join(detail))
+        failures += 1
+    else:
+        _print(f"{path.name}: rows match generated files", True)
+
+    failures += _placeholder_gate(
+        path.name, text, _is_pristine_scaffold(path, text), strict
+    )
+    todo = _real_todo_markers(text)
+    if todo:
+        print(
+            f"[INFO] {path.name}: {todo} real TODO(doc-miner) directive(s) "
+            "(expected before Phase 4 fill-in)"
+        )
+    return failures
+
+
 def _phase5_checks(guides_dir: Path, *, strict: bool = False) -> int:
     """Mermaid fences closed, no broken `{{...}}` placeholders in shipped
     files, `TODO(doc-miner)` count printed (informational)."""
@@ -667,27 +892,7 @@ def _phase5_checks(guides_dir: Path, *, strict: bool = False) -> int:
         text = md.read_text(encoding="utf-8")
         pristine_scaffold = _is_pristine_scaffold(md, text)
         publish_ready = not pristine_scaffold and _real_todo_markers(text) == 0
-
-        found = _placeholder_residue(text)
-        broken = [p for p in found if p in SCAFFOLDER_PLACEHOLDERS]
-        pending = [p for p in found if p not in SCAFFOLDER_PLACEHOLDERS]
-        if broken:
-            _print(f"{md.name}: no leftover placeholders", False, f"scaffolder placeholder survived: {broken}")
-            failures += 1
-        elif strict and pending and publish_ready:
-            _print(f"{md.name}: no leftover placeholders", False, f"found {pending}")
-            failures += 1
-        else:
-            _print(f"{md.name}: no leftover placeholders", True)
-        if pending:
-            state = "untouched scaffold" if pristine_scaffold else "pending fill-in"
-            print(f"[INFO] {md.name}: {len(pending)} Phase-4 placeholder(s) ({state})")
-            if strict and not pristine_scaffold and _real_todo_markers(text):
-                print(
-                    f"[WARN] {md.name}: skipped {len(pending)} placeholder(s) "
-                    "because real TODO(doc-miner) directives mark the file as "
-                    "not publish-ready"
-                )
+        failures += _placeholder_gate(md.name, text, pristine_scaffold, strict)
 
         slots = sorted(set(re.findall(r"<[a-z -]+>", text)))
         if strict and slots and publish_ready:
@@ -708,6 +913,410 @@ def _phase5_checks(guides_dir: Path, *, strict: bool = False) -> int:
                 "(expected before Phase 4 fill-in)"
             )
 
+    deck = guides_dir / scaffold_docs.DECK_FILE
+    if deck.is_file():
+        failures += _deck_checks(deck, strict)
+
+    manifest = guides_dir / scaffold_docs.MANIFEST_FILE
+    if manifest.is_file():
+        failures += _manifest_checks(manifest, guides_dir, strict)
+
+    return failures
+
+
+def _deck_self_checks() -> int:
+    """Prove deck scaffold language, audience, pristine, and gate behavior."""
+    failures = 0
+    templates = scaffold_docs.locate_templates_dir()
+    expected_titles = {
+        "bilingual": "<title>Demo — Project Overview / 项目速览</title>",
+        "en": "<title>Demo — Project Overview</title>",
+        "zh": "<title>Demo — 项目速览</title>",
+    }
+    expected_h2 = {
+        "bilingual": "What this repository does / 仓库定位",
+        "en": "What this repository does",
+        "zh": "仓库定位",
+    }
+    with tempfile.TemporaryDirectory(prefix="rsm-deck-self-check-") as tmp_dir:
+        root = Path(tmp_dir)
+        for lang in ("bilingual", "en", "zh"):
+            for audience in (None, "contributor"):
+                out_dir = root / f"{lang}-{audience or 'none'}"
+                with contextlib.redirect_stdout(io.StringIO()):
+                    written, skipped = scaffold_docs.materialize(
+                        templates,
+                        out_dir,
+                        "Demo",
+                        force=True,
+                        write_deck=True,
+                        audience_name=audience,
+                        lang=lang,
+                    )
+                deck = out_dir / "deck.html"
+                text = deck.read_text(encoding="utf-8") if deck.is_file() else ""
+                ok = (
+                    "deck.html" in written
+                    and not skipped
+                    and deck.is_file()
+                    and expected_titles[lang] in text
+                    and expected_h2[lang] in text
+                    and ("<!-- audience: contributor -->" in text) == (audience == "contributor")
+                    and ("Audience · contributor" in text) == (audience == "contributor")
+                    and "{{PROJECT_NAME}}" not in text
+                    and "{{AUDIENCE_BADGE}}" not in text
+                    and _is_pristine_scaffold(deck, text)
+                )
+                failures += 0 if ok else 1
+                _print(
+                    f"self-check: deck scaffold lang={lang} audience={audience or 'none'}",
+                    ok,
+                    "" if ok else f"written={written}, skipped={skipped}",
+                )
+                if ok:
+                    with contextlib.redirect_stdout(io.StringIO()):
+                        strict_failures = _phase5_checks(out_dir, strict=True)
+                    strict_ok = strict_failures == 0
+                    failures += 0 if strict_ok else 1
+                    _print(
+                        f"self-check: pristine deck passes strict lang={lang} audience={audience or 'none'}",
+                        strict_ok,
+                        "" if strict_ok else f"strict failures={strict_failures}",
+                    )
+
+        bad_dir = root / "external"
+        with contextlib.redirect_stdout(io.StringIO()):
+            scaffold_docs.materialize(templates, bad_dir, "Demo", force=True, write_deck=True)
+        deck = bad_dir / "deck.html"
+        deck.write_text(
+            deck.read_text(encoding="utf-8").replace(
+                "</body>",
+                '<script src="https://cdn.example.com/app.js"></script>\n</body>',
+            ),
+            encoding="utf-8",
+        )
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            ext_failures = _phase5_checks(bad_dir, strict=False)
+        ok = (
+            ext_failures >= 1
+            and "self-contained" in out.getvalue()
+            and "FAIL" in out.getvalue()
+        )
+        failures += 0 if ok else 1
+        _print("self-check: deck external resource fails", ok, "" if ok else f"failures={ext_failures}")
+
+        mod_dir = root / "modified"
+        with contextlib.redirect_stdout(io.StringIO()):
+            scaffold_docs.materialize(templates, mod_dir, "Demo", force=True, write_deck=True)
+        deck = mod_dir / "deck.html"
+        deck.write_text(
+            deck.read_text(encoding="utf-8") + "\n{{UNRESOLVED_FACT}}\n",
+            encoding="utf-8",
+        )
+        mod_out = io.StringIO()
+        with contextlib.redirect_stdout(mod_out):
+            mod_failures = _phase5_checks(mod_dir, strict=True)
+        ok = mod_failures == 1 and "{{UNRESOLVED_FACT}}" in mod_out.getvalue()
+        failures += 0 if ok else 1
+        _print("self-check: edited deck placeholder fails --strict", ok, "" if ok else f"failures={mod_failures}")
+    return failures
+
+
+def _manifest_self_checks() -> int:
+    """Prove manifest row filtering, pristine detection, and failure cases."""
+    failures = 0
+    templates = scaffold_docs.locate_templates_dir()
+    width = len(scaffold_docs.MANIFEST_COLUMNS)
+    with tempfile.TemporaryDirectory(prefix="rsm-manifest-self-check-") as tmp_dir:
+        root = Path(tmp_dir)
+        for assess, deck in ((False, False), (True, False), (False, True), (True, True)):
+            out_dir = root / f"assess-{int(assess)}-deck-{int(deck)}"
+            with contextlib.redirect_stdout(io.StringIO()):
+                written, skipped = scaffold_docs.materialize(
+                    templates,
+                    out_dir,
+                    "Demo",
+                    force=True,
+                    write_assess=assess,
+                    write_deck=deck,
+                    write_manifest=True,
+                )
+            manifest = out_dir / "manifest.csv"
+            text = manifest.read_text(encoding="utf-8") if manifest.is_file() else ""
+            rows = list(csv.reader(io.StringIO(text))) if text else []
+            file_index = scaffold_docs.MANIFEST_FILE_INDEX
+            files = {row[file_index] for row in rows[1:] if len(row) == width}
+            expected = set(scaffold_docs.TEMPLATE_FILES) | {scaffold_docs.MANIFEST_FILE}
+            if assess:
+                expected.add(scaffold_docs.ASSESS_FILE)
+            if deck:
+                expected.add(scaffold_docs.DECK_FILE)
+            expected_count = (
+                len(scaffold_docs.TEMPLATE_FILES)
+                + 1
+                + int(assess)
+                + int(deck)
+            )
+            ok = (
+                "manifest.csv" in written
+                and not skipped
+                and len(written) == expected_count
+                and rows
+                and tuple(rows[0]) == scaffold_docs.MANIFEST_COLUMNS
+                and all(len(row) == width for row in rows[1:])
+                and files == expected
+                and _is_pristine_scaffold(manifest, text)
+                and "{{PROJECT_NAME}}" not in text
+            )
+            failures += 0 if ok else 1
+            _print(
+                f"self-check: manifest scaffold assess={assess} deck={deck}",
+                ok,
+                ""
+                if ok
+                else f"written={written}, skipped={skipped}, files={sorted(files)}",
+            )
+
+        lang_dir = root / "invariant"
+        base_dir = root / "invariant-base"
+        with contextlib.redirect_stdout(io.StringIO()):
+            scaffold_docs.materialize(
+                templates,
+                lang_dir,
+                "Demo",
+                force=True,
+                write_manifest=True,
+                lang="zh",
+                audience_name="contributor",
+            )
+            scaffold_docs.materialize(
+                templates,
+                base_dir,
+                "Demo",
+                force=True,
+                write_manifest=True,
+            )
+        ok = (
+            (lang_dir / "manifest.csv").read_text(encoding="utf-8")
+            == (base_dir / "manifest.csv").read_text(encoding="utf-8")
+        )
+        failures += 0 if ok else 1
+        _print("self-check: manifest unaffected by --lang/--audience", ok)
+
+        def run_case(name: str, content: str, *, strict: bool = False) -> tuple[int, str]:
+            case_dir = root / name
+            case_dir.mkdir()
+            for md in base_dir.glob("*.md"):
+                shutil.copy2(md, case_dir / md.name)
+            (case_dir / "manifest.csv").write_text(content, encoding="utf-8")
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                count = _phase5_checks(case_dir, strict=strict)
+            return count, out.getvalue()
+
+        good = (base_dir / "manifest.csv").read_text(encoding="utf-8")
+        count, report = run_case("pristine-strict", good, strict=True)
+        ok = count == 0
+        failures += 0 if ok else 1
+        _print("self-check: pristine manifest passes --strict", ok, "" if ok else f"failures={count}")
+
+        count, report = run_case("malformed", 'file,role\n"unterminated\n', strict=False)
+        ok = count >= 1 and "parses as CSV" in report and "FAIL" in report
+        failures += 0 if ok else 1
+        _print("self-check: malformed manifest fails", ok, "" if ok else f"failures={count}")
+
+        missing = "\n".join(
+            line for line in good.splitlines() if not line.startswith("README.md,")
+        ) + "\n"
+        count, report = run_case("missing-row", missing, strict=False)
+        ok = (
+            count >= 1
+            and "rows match generated files" in report
+            and "README.md" in report
+            and "FAIL" in report
+        )
+        failures += 0 if ok else 1
+        _print("self-check: manifest missing row fails", ok, "" if ok else f"failures={count}")
+
+        ghost = good + "ghost.md,Ghost,Everyone,x,y,z\n"
+        count, report = run_case("ghost-row", ghost, strict=False)
+        ok = count >= 1 and "ghost.md" in report and "rows match generated files" in report
+        failures += 0 if ok else 1
+        _print("self-check: manifest ghost row fails", ok, "" if ok else f"failures={count}")
+
+        duplicate = good + "README.md,Duplicate,Everyone,x,y,z\n"
+        count, report = run_case("duplicate", duplicate, strict=False)
+        ok = count >= 1 and "file names unique" in report and "README.md" in report
+        failures += 0 if ok else 1
+        _print("self-check: manifest duplicate file fails", ok, "" if ok else f"failures={count}")
+
+        edited = good.replace("{{README_CORE_CONTENT}}", "Core overview")
+        count, report = run_case("edited-strict", edited, strict=True)
+        ok = count >= 1 and "{{" in report and "FAIL" in report
+        failures += 0 if ok else 1
+        _print("self-check: edited manifest placeholder fails --strict", ok, "" if ok else f"failures={count}")
+    return failures
+
+
+def _cli_extras_self_checks() -> int:
+    """Prove the --deck/--manifest CLI contract end to end.
+
+    Covers file existence for each flag and both flags together, strict
+    audit seeing the extras, skip-if-exists, --force overwrite, and
+    missing-template exit 1 for each flag.
+    """
+    failures = 0
+    script = HERE / "scaffold_docs.py"
+    templates_root = REPO / "assets" / "templates"
+
+    def scaffold(repo: Path, *extra: str):
+        return subprocess.run(
+            [
+                sys.executable,
+                str(script),
+                str(repo),
+                "--project-name",
+                "Demo",
+                *extra,
+            ],
+            capture_output=True,
+            text=True,
+        )
+
+    with tempfile.TemporaryDirectory(prefix="rsm-cli-extras-") as tmp_dir:
+        root = Path(tmp_dir)
+
+        for flag, filename, other in (
+            ("--deck", scaffold_docs.DECK_FILE, scaffold_docs.MANIFEST_FILE),
+            ("--manifest", scaffold_docs.MANIFEST_FILE, scaffold_docs.DECK_FILE),
+        ):
+            single = root / f"single-{filename}"
+            single.mkdir()
+            subprocess.run(["git", "init", "-q"], cwd=single, check=True)
+            proc = scaffold(single, flag)
+            guides = single / "docs" / "guides"
+            ok = (
+                proc.returncode == 0
+                and (guides / filename).is_file()
+                and not (guides / other).exists()
+            )
+            failures += 0 if ok else 1
+            _print(
+                f"self-check: CLI {flag} creates only {filename}",
+                ok,
+                ""
+                if ok
+                else f"rc={proc.returncode}, stdout={proc.stdout.strip()!r}, stderr={proc.stderr.strip()!r}",
+            )
+
+        repo = root / "repo"
+        repo.mkdir()
+        subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
+        proc = scaffold(repo, "--deck", "--manifest")
+        guides = repo / "docs" / "guides"
+        ok = (
+            proc.returncode == 0
+            and (guides / scaffold_docs.DECK_FILE).is_file()
+            and (guides / scaffold_docs.MANIFEST_FILE).is_file()
+            and len(list(guides.iterdir())) == 7
+        )
+        failures += 0 if ok else 1
+        _print(
+            "self-check: CLI --deck --manifest creates 7 files",
+            ok,
+            ""
+            if ok
+            else f"rc={proc.returncode}, stdout={proc.stdout.strip()!r}, stderr={proc.stderr.strip()!r}",
+        )
+
+        audit_out = io.StringIO()
+        with contextlib.redirect_stdout(audit_out):
+            audit_failures = _phase5_checks(guides, strict=True)
+        audit_text = audit_out.getvalue()
+        ok = (
+            audit_failures == 0
+            and "deck.html: self-contained (no external resources)" in audit_text
+            and "manifest.csv: rows match generated files" in audit_text
+        )
+        failures += 0 if ok else 1
+        _print(
+            "self-check: CLI --deck --manifest output is audited by --strict",
+            ok,
+            "" if ok else f"failures={audit_failures}",
+        )
+
+        deck = guides / scaffold_docs.DECK_FILE
+        manifest = guides / scaffold_docs.MANIFEST_FILE
+        deck_before = deck.read_bytes()
+        manifest_before = manifest.read_bytes()
+        proc = scaffold(repo, "--deck", "--manifest")
+        ok = (
+            proc.returncode == 0
+            and f"skipped (exists): {deck.resolve()}" in proc.stdout
+            and f"skipped (exists): {manifest.resolve()}" in proc.stdout
+            and deck.read_bytes() == deck_before
+            and manifest.read_bytes() == manifest_before
+        )
+        failures += 0 if ok else 1
+        _print(
+            "self-check: CLI --deck --manifest skips existing extras",
+            ok,
+            "" if ok else f"rc={proc.returncode}, stdout={proc.stdout.strip()!r}",
+        )
+
+        deck.write_text("STALE", encoding="utf-8")
+        manifest.write_text("STALE", encoding="utf-8")
+        proc = scaffold(repo, "--deck", "--manifest", "--force")
+        ok = (
+            proc.returncode == 0
+            and deck.read_bytes() == deck_before
+            and manifest.read_bytes() == manifest_before
+        )
+        failures += 0 if ok else 1
+        _print(
+            "self-check: CLI --deck --manifest --force overwrites extras",
+            ok,
+            "" if ok else f"rc={proc.returncode}, stderr={proc.stderr.strip()!r}",
+        )
+
+        for flag, filename in (
+            ("--deck", scaffold_docs.DECK_FILE),
+            ("--manifest", scaffold_docs.MANIFEST_FILE),
+        ):
+            fake_root = root / f"missing-{filename}"
+            (fake_root / "scripts").mkdir(parents=True)
+            shutil.copy2(script, fake_root / "scripts" / "scaffold_docs.py")
+            templates = fake_root / "assets" / "templates"
+            templates.mkdir(parents=True)
+            for template in templates_root.iterdir():
+                if template.is_file() and template.name != filename:
+                    shutil.copy2(template, templates / template.name)
+            target = fake_root / "target"
+            target.mkdir()
+            proc = subprocess.run(
+                [
+                    sys.executable,
+                    str(fake_root / "scripts" / "scaffold_docs.py"),
+                    str(target),
+                    "--project-name",
+                    "Demo",
+                    flag,
+                ],
+                capture_output=True,
+                text=True,
+            )
+            ok = (
+                proc.returncode == 1
+                and "is missing" in proc.stderr
+                and filename in proc.stderr
+            )
+            failures += 0 if ok else 1
+            _print(
+                f"self-check: CLI {flag} missing template exits 1",
+                ok,
+                "" if ok else f"rc={proc.returncode}, stderr={proc.stderr.strip()!r}",
+            )
     return failures
 
 
@@ -748,6 +1357,9 @@ def main(argv: list[str] | None = None) -> int:
     failures += _flavor_output_self_check()
     failures += _language_heading_self_check()
     failures += _h2_rewrite_self_check()
+    failures += _deck_self_checks()
+    failures += _manifest_self_checks()
+    failures += _cli_extras_self_checks()
     failures += _safe_smoke(write=not args.check_only, keep_tmp=args.keep_tmp,
                             strict=args.strict, guides_dir=args.guides_dir)
     print()

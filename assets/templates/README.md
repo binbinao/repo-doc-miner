@@ -2,7 +2,7 @@
 
 > TODO(doc-miner): no remaining `{{...}}` placeholders before publishing. The `{{PROJECT_NAME}}` slot is filled by the scaffolder; every other `{{...}}` slot below is for the writing agent to fill from the Phase 2 evidence scratch note.
 
-This folder contains **up to six** coordinated files derived from mining the {{PROJECT_NAME}} source tree using the topology-first workflow (five documents plus this hub). When the scaffolder was invoked with `--assess`, an additional `assess.md` is present — the Phase -1 pre-mining assessment (suitability score, audience, reading path, verdict) produced **before** any of the documents below. Start with `assess.md` if it is present; otherwise jump straight to the file that matches your role in the table below.
+This folder contains **up to eight** coordinated files derived from mining the {{PROJECT_NAME}} source tree using the topology-first workflow (five core documents plus this hub, with optional assessment, deck, and manifest). When the scaffolder was invoked with `--assess`, an additional `assess.md` is present — the Phase -1 pre-mining assessment (suitability score, audience, reading path, verdict) produced **before** any of the documents below. When invoked with `--deck`, a self-contained HTML slide deck `deck.html` is present; when invoked with `--manifest`, a CSV inventory `manifest.csv` is present. Start with `assess.md` if it is present; otherwise jump straight to the file that matches your role in the table below.
 
 | File | Audience | Contents |
 | --- | --- | --- |
@@ -11,6 +11,8 @@ This folder contains **up to six** coordinated files derived from mining the {{P
 | [`developer_guide.md`](./developer_guide.md) | Framework developers / contributors | Architecture, module tours, extension SOPs, debugging tips. |
 | [`user_guide.md`](./user_guide.md) | End users / applied engineers | Installation, core API, typical workflows, FAQ. |
 | [`tutorial.md`](./tutorial.md) | Learners at any level | 10-chapter "from beginner to expert" walkthrough grounded in `examples/`. |
+| [`deck.html`](./deck.html) *(only when `--deck` was used)* | Everyone | Self-contained HTML slide deck: overview, architecture/topology summary, key modules, document map, reading paths, quick start. |
+| [`manifest.csv`](./manifest.csv) *(only when `--manifest` was used)* | Everyone / tooling | CSV inventory of the generated files: role, audience, core content, key sections, related files. |
 
 > Upstream project: {{PROJECT_HOMEPAGE_OR_TODO}}
 > Official docs: {{DOCS_URL_OR_TODO}}

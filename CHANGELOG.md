@@ -2,7 +2,15 @@
 
 All notable changes to `repo-doc-miner` are documented in this file. Versions follow [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [3.4.0] — 2027-01-01
+
+### Added
+
+- Opt-in HTML deck deliverable: `--deck` materializes a self-contained 8-slide `assets/templates/deck.html` into the doc-set folder (inline CSS/JS, zero external resources, no Mermaid runtime). Deck headings follow the bilingual convention and honor `--lang`, `--audience` adds a cover badge and `<!-- audience: NAME -->` marker, and `--flavor` comment blocks apply.
+- Opt-in CSV manifest deliverable: `--manifest` materializes `assets/templates/manifest.csv` (UTF-8, RFC 4180, fixed six-column header `file,role,audience,core_content,key_sections,related_files`). Optional `assess.md` and `deck.html` rows are filtered to the files actually generated; `manifest.csv` always includes the hub and its own row.
+- Smoke harness registers `deck.html` and `manifest.csv` deliverables: deck placeholder/TODO strict gate with pristine exemption, external-resource self-containment failures, CSV parse/header/width/uniqueness/file-set checks, pristine detection for both, and self-checks for scaffold combinations, language/audience invariants, and negative cases.
+- Resource-drift validator scans HTML/CSV templates; `SKILL.md` Resources, `doc_outlines`, `writing_style`, the navigation hub template, repo README, and maintainer docs document the new flags, templates, outlines, and validation rules.
+- CI strict throwaway audit and `make smoke-strict` scaffold with `--deck --manifest`, assert both optional deliverables exist after scaffolding, and exercise the CLI contract in smoke self-checks (`--deck`/`--manifest` file isolation, 7-file combined output, strict audit coverage, skip-if-exists, `--force` overwrite, missing-template exit 1).
 
 ### Changed
 

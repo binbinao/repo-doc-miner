@@ -66,8 +66,11 @@ def _latest_changelog_version() -> tuple[str | None, list[str]]:
 def _disk_files() -> dict[str, list[str]]:
     """Return {category: [path-glob, ...]} for the 3 resource categories."""
     out: dict[str, list[str]] = {"templates": [], "references": [], "scripts": []}
-    for md in sorted((ROOT / "assets" / "templates").glob("*.md")):
-        out["templates"].append(f"assets/templates/{md.name}")
+    templates_root = ROOT / "assets" / "templates"
+    if templates_root.is_dir():
+        for path in sorted(templates_root.iterdir()):
+            if path.is_file() and path.suffix in (".md", ".html", ".csv"):
+                out["templates"].append(f"assets/templates/{path.name}")
     for md in sorted((ROOT / "references").glob("*.md")):
         out["references"].append(f"references/{md.name}")
     for sh in sorted((ROOT / "scripts").glob("*.py")):
