@@ -43,7 +43,7 @@ smoke:
 smoke-strict:
 	@tmp=$$(mktemp -d) && \
 	  git -C $$tmp init -q && \
-	  $(SCAFF) $$tmp --project-name Demo --force --assess --audience contributor > /dev/null && \
+	  $(SCAFF) $$tmp --project-name Demo --force --assess --audience contributor --deck --manifest > /dev/null && \
 	  $(SMOKE) --guides-dir $$tmp/docs/guides --strict ; \
 	  status=$$? ; \
 	  rm -rf $$tmp ; \

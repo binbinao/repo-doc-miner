@@ -46,8 +46,19 @@ Examples:
 
 ## HTML & raw markup
 
-- Plain Markdown everywhere: no raw HTML tags, comments, or entities in generated prose.
-- The single sanctioned exception is `<br/>` **inside Mermaid node labels** (e.g. `gen_topology_py["gen_topology<br/>script"]`), because Mermaid requires it for label line breaks. It must never appear in prose, tables, or ASCII diagrams.
+- Plain Markdown everywhere in the Markdown documents: no raw HTML tags, comments, or entities in generated prose.
+- The single sanctioned exception in Markdown is `<br/>` **inside Mermaid node labels** (e.g. `gen_topology_py["gen_topology<br/>script"]`), because Mermaid requires it for label line breaks. It must never appear in prose, tables, or ASCII diagrams.
+- **The optional `deck.html` is a standalone HTML document and is exempt from the Markdown no-raw-HTML rule.** It must be a single self-contained file: inline `<style>` and minimal inline `<script>` are allowed; external CDN scripts/styles, external fonts, remote images, iframes, or CSS `url(http…)`/`@import` are forbidden. Ordinary anchor links to external sites are allowed.
+- Deck headings and `<title>` follow the bilingual convention `English / 中文` (right half CJK) so `--lang` can rewrite them; keep the slide structure from `doc_outlines.md`.
+- Deck content is filled by the agent in Phase 4; the scaffolder only substitutes the project name and audience badge/marker.
+
+## CSV manifest
+
+- The optional `manifest.csv` is UTF-8 with LF newlines and RFC 4180 quoting; the header is exactly `file,role,audience,core_content,key_sections,related_files`.
+- Keep the header in English; write cell values in the document language.
+- One row per generated deliverable, including the hub and `manifest.csv` itself; optional files have rows only when generated.
+- Semicolon-separate related files; quote fields containing commas, quotes, or newlines.
+- Fill `core_content` and `key_sections` from Phase-2/4 evidence; never add rows for absent files or drop rows for present files.
 
 ## TODO markers
 
@@ -59,9 +70,10 @@ Rules:
 
 ## Cross-document references
 
-- `README.md` → links to all four other files in the same folder.
+- `README.md` → links to the other core files and lists the optional `assess.md`, `deck.html`, and `manifest.csv` with "(only when … was used)" notes.
 - `tutorial.md` references concrete sections of `user_guide.md` by anchor ID (Markdown auto-generates from headings).
 - `developer_guide.md` references `user_guide.md` for high-level API semantics; avoids duplicating user-level how-tos.
+- `deck.html` (when present) links to its sibling documents and summarizes the topology; `manifest.csv` (when present) lists the generated files and their related files.
 
 ## Section length heuristics
 

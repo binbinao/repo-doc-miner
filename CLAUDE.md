@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 `repo-doc-miner` is a **Skill package** (v3.3.0) — not a library or application. It mines a *target* Git repository and generates a five-file Markdown doc set into that target's `docs/guides/`: `topology.md` (Mermaid structure map — the primary deliverable), `developer_guide.md`, `user_guide.md`, `tutorial.md`, and a `README.md` navigation hub.
 
-`SKILL.md` is the entry point (eight-phase workflow: opt-in Phase -1, then Phase 0–6). There is no runtime, no package manifest, no build, no linter, no test framework. The only executable code is four stdlib-only Python scripts plus `scripts/_env.sh` (with a `Makefile` wrapping the smoke battery).
+`SKILL.md` is the entry point (eight-phase workflow: opt-in Phase -1, then Phase 0–6). There is no runtime, no package manifest, no build, no linter, no test framework. The only executable code is four stdlib-only Python scripts plus `scripts/_env.sh` (with a `Makefile` wrapping the smoke battery). Optional opt-in extras share `docs/guides/`: `assess.md` (`--assess`), a self-contained 8-slide `deck.html` (`--deck`), and a six-column `manifest.csv` (`--manifest`).
 
 `AGENTS.md` (repo root) is the deeper companion to this file — full code-convention catalog, template contracts, verification gates, and the "Known inconsistencies to not propagate" + "Fixes already landed" ledgers. Consult it before extending either script or the templates.
 
@@ -31,10 +31,12 @@ python3 scripts/gen_topology.py <repo-root> --project-name "<DisplayName>" \
     [--max-edges 200] [--max-entities 500] [--dry-run] [--summary] \
     [--diff] [--diff-markdown <PATH>]
 
-# Phase 4 — scaffold the five doc skeletons (skips existing files; --force overwrites all five)
+# Phase 4 — scaffold the five core doc skeletons (skips existing files; --force overwrites all core files)
+# Optional extras: --assess -> assess.md, --deck -> deck.html, --manifest -> manifest.csv
 python3 scripts/scaffold_docs.py <repo-root> --project-name "<DisplayName>" \
     [--out docs/guides] [--force] [--assess] [--audience NAME] \
-    [--flavor {general,pinn,cli,lib,monorepo}] [--lang {bilingual,en,zh}]
+    [--flavor {general,pinn,cli,lib,monorepo}] [--lang {bilingual,en,zh}] \
+    [--deck] [--manifest]
 
 # Phase 5 — open-gap sweep (requires rg on PATH)
 rg "TODO\(doc-miner\)" <repo-root>/docs/guides
@@ -71,7 +73,7 @@ SKILL.md (manifest + Phase -1..6 workflow)
  ├─ Phase 1  scripts/gen_topology.py ──> <target>/docs/guides/topology.md (then refined by hand)
  ├─ Phase 2  references/evidence_checklist.md + topology_method.md ──> scratch note (not a deliverable)
  ├─ Phase 3  references/doc_outlines.md ──> per-document content plan
- ├─ Phase 4  scripts/scaffold_docs.py + assets/templates/* ──> 5 files, filled in place
+ ├─ Phase 4  scripts/scaffold_docs.py + assets/templates/* ──> 5 core files (+ optional assess/deck/manifest), filled in place
  ├─ Phase 5  validation gates (see AGENTS.md "Testing & QA")
  └─ Phase 6  handover summary
 ```
@@ -80,7 +82,8 @@ Load-bearing contracts:
 
 - `scaffold_docs.py:TEMPLATE_FILES` must match the actual filenames in `assets/templates/`.
 - `gen_topology.py` emits `## 1..4` headings and `> TODO(doc-miner)` markers that `assets/templates/topology.md` and `references/topology_method.md` both assume; Mermaid lines (`graph TD` / `graph LR`) and `style` directives are contract-bearing — change them only in lockstep.
-- All five templates cross-link as relative siblings — filenames are an interface.
+- All core templates cross-link as relative siblings — filenames are an interface. The optional `deck.html` links siblings and `manifest.csv` lists the generated files (rows filtered to the files actually generated).
+- Extras validation lives in `scripts/smoke.py`: deck placeholder/TODO strict gate with pristine exemption + external-resource ban; manifest CSV parse/header/width/uniqueness/file-set checks; pristine detection and self-checks for all flag/language/audience combinations.
 - **Same-directory ordering:** Phase 4's scaffolder targets the same `docs/guides/` that Phase 1 wrote `topology.md` into, so it skips existing files by default (exit 0). That skip behavior is what preserves the Phase-1 human refinement.
 - **Determinism:** entity/edge emission is sorted and Mermaid node ids derive from repo-relative paths, so re-runs are byte-identical. Preserve this — reproducible diffs depend on it.
 - `references/` files are phase-scoped instructions loaded on demand; `assets/templates/` are the literal Phase-4 scaffolding. `scaffold_docs.py` substitutes only `{{PROJECT_NAME}}`; every other `{{PLACEHOLDER}}` is deliberately left for the agent to fill in Phase 4.
@@ -93,7 +96,7 @@ Doc-prose law (`references/writing_style.md`, applies to everything this skill g
 
 No test framework exists — do not add one. Verification is manual and command-driven. The smoke battery is codified in `scripts/smoke.py`; run `make test` or `make smoke-strict` from the repo root instead of reproducing it by hand:
 
-1. Smoke-test both scripts in a throwaway repo (block above). Assert: a second `gen_topology.py` run is byte-identical; the scaffolder without `--force` prints `skipped (exists)` for `topology.md` and leaves it byte-identical; with `--force` it rewrites all five files and no `{{PROJECT_NAME}}` remains.
+1. Smoke-test both scripts in a throwaway repo (block above). Assert: a second `gen_topology.py` run is byte-identical; the scaffolder without `--force` prints `skipped (exists)` for `topology.md` and leaves it byte-identical; with `--force` it rewrites all five core files and no `{{PROJECT_NAME}}` remains. Add `--deck`/`--manifest` to assert `deck.html` (self-contained, no external resources, language/audience behavior) and `manifest.csv` (six-column rows matching generated files) alongside `--assess`.
 2. `rg "TODO\(doc-miner\)"` sweep over generated output — every remaining hit must be a known gap listed in the handover or the trailing cleanup marker.
 3. Phase 5 spot-checks: 5 random snippets vs. real source signatures; every module named in the developer guide exists; the 2–3 most important topology edges verified against real manifests; Markdown/Mermaid renders.
 

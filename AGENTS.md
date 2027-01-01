@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-`repo-doc-miner` is a **CodeBuddy / Claude-Code compatible Skill** (v3.3.0) — not a library or application. It is a prompt-and-tooling package that mines a **target** Git repository and generates a coordinated five-file Markdown doc set into that target's `docs/guides/` (an optional sixth file, `assess.md`, is added when Phase -1 is enabled).
+`repo-doc-miner` is a **CodeBuddy / Claude-Code compatible Skill** (v3.3.0) — not a library or application. It is a prompt-and-tooling package that mines a **target** Git repository and generates a coordinated five-file Markdown doc set into that target's `docs/guides/` (optional opt-in extras: `assess.md` with Phase -1 `--assess`, `deck.html` with `--deck`, and `manifest.csv` with `--manifest`).
 
 `SKILL.md` is the entry point: an agent auto-discovers it via frontmatter (`name`, `description`, `version`) and follows its eight-phase workflow (Phase -1, then Phase 0–6; Phase -1 is opt-in). There is no runtime API, no package manifest, no build, and no test suite. The only executable surface is four stdlib-only Python scripts (plus `scripts/_env.sh` and a `Makefile` wrapping the smoke battery) that **write files into the target repo**.
 
@@ -19,7 +19,7 @@ SKILL.md (manifest + Phase -1..6 workflow)
    ├─ Phase 1  scripts/gen_topology.py ──> <target>/docs/guides/topology.md   (deliverable #1, refined by hand)
    ├─ Phase 2  references/evidence_checklist.md + topology_method.md  ──> scratch note (not a deliverable)
    ├─ Phase 3  references/doc_outlines.md ──> per-document content plan
-   ├─ Phase 4  scripts/scaffold_docs.py + assets/templates/* ──> 5 files (+ optional assess.md), then filled in place
+   ├─ Phase 4  scripts/scaffold_docs.py + assets/templates/* ──> 5 core files (+ optional assess.md, deck.html, manifest.csv), then filled in place
    ├─ Phase 5  validation gates (see Testing & QA)
    └─ Phase 6  handover summary (paths, line counts, coverage, open TODOs)
 ```
@@ -61,10 +61,12 @@ python3 scripts/gen_topology.py <repo-root> \
     [--project-name "<DisplayName>"] [--max-edges 200] \
     [--diff] [--diff-markdown <PATH>]
 
-# Phase 4 — scaffold the five doc skeletons (fills {{PROJECT_NAME}} only; existing files
-# are skipped, so the Phase-1 topology.md is preserved — pass --force to overwrite all five)
+# Phase 4 — scaffold the five core doc skeletons (fills {{PROJECT_NAME}} only; existing files
+# are skipped, so the Phase-1 topology.md is preserved — pass --force to overwrite all core files)
+# Optional extras: --assess -> assess.md, --deck -> deck.html, --manifest -> manifest.csv
 python3 scripts/scaffold_docs.py <repo-root> \
-    --project-name "<DisplayName>" [--out docs/guides] [--force]
+    --project-name "<DisplayName>" [--out docs/guides] [--force] \
+    [--assess] [--audience <NAME>] [--flavor FLAVOR] [--lang LANG] [--deck] [--manifest]
 
 # Phase 5 — open-gap sweep
 rg "TODO\(doc-miner\)" <repo-root>/docs/guides
@@ -163,6 +165,14 @@ Verification gates to run before claiming a change works:
 4. **Template contract:** after editing `assets/templates/`, re-run the scaffolder and confirm `TEMPLATE_FILES` still resolves all five names, `assess.md` / `_audience_block.md` still resolve under `--assess` / `--audience`, and the placeholder set is unchanged in kind.
 
 Keep behavior-proving edits grounded: detection heuristics in `gen_topology.py` are explicitly heuristic and expected to be human-refined, so assert observable script output, not inferred graph quality.
+
+### Extras contract (deck.html / manifest.csv)
+
+- `--deck` materializes the self-contained 8-slide `deck.html` template (inline CSS/JS, no external resources); `--manifest` materializes `manifest.csv` from the six-column template with rows filtered to the files actually generated (`assess.md` row only with `--assess`, `deck.html` row only with `--deck`, hub and self rows always present).
+- Deck honors `--lang` via bilingual `<title>`/`<h1>–<h6>` rewriting (right half CJK; project-name prefix preserved), `--audience` via cover badge plus `<!-- audience: NAME -->` marker, and `--flavor` comment stripping. Manifest headers stay fixed English; cells are written in the document language.
+- `scripts/smoke.py` Phase-5 checks cover both extras: `deck.html` placeholder/TODO strict semantics with pristine exemption, no `<angle-bracket>` scan, and external-resource references fail unconditionally; `manifest.csv` CSV parsing, exact header, six fields per row, unique file names, row/file-set equality with deliverables present, and placeholder/TODO strict semantics.
+- Pristine detection reconstructs deck (language × audience × flavor) and manifest (assess/deck row combinations); self-checks cover scaffold combos, invariants, and negative cases (malformed, missing row, ghost row, duplicate, external resource, edited placeholders).
+- `scripts/check_resources.py` scans `assets/templates/` for `.md`, `.html`, `.csv`; `SKILL.md ## Resources` lists both new templates.
 
 ### Known inconsistencies to not propagate
 
