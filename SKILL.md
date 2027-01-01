@@ -261,6 +261,7 @@ Markdown skeletons carrying a fixed section schema. Use them as the literal star
 - `assets/templates/assess.md` — **Phase -1 deliverable.** Materialised only when the scaffolder is invoked with `--assess`. The agent fills in suitability score, audience, reading path, and verdict before any of the other docs are written.
 - `assets/templates/_audience_block.md` — **Phase -1 fragment.** Prepended to the four non-hub generated docs (and to `assess.md` when `--assess` is also set) when the scaffolder is invoked with `--audience NAME`. `README.md` is the hub and is never prefixed.
 - `assets/templates/_flavor_strip.md` — **Flavor contract.** Documents the implemented `--flavor FLAVOR_NAME` marker convention, reserved names, shipped blocks, and maintenance steps. The scaffolder applies the convention to templates at runtime; it does not parse this contract file.
+- `assets/templates/deck.html` — **Optional deck deliverable.** Self-contained HTML slide deck template (inline CSS/JS, no external resources), materialized only when the scaffolder is invoked with `--deck`.
 
 ### references/
 

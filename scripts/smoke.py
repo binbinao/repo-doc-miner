@@ -89,7 +89,9 @@ for _aux_path in (
 # in by the agent during Phase 4 and is expected to survive scaffolding
 # untouched. Membership is exact so that e.g. `{{PRIMARY_AUDIENCE}}` (from
 # `assets/templates/assess.md`) is not mistaken for `{{AUDIENCE}}`.
-SCAFFOLDER_PLACEHOLDERS = frozenset({"{{PROJECT_NAME}}", "{{AUDIENCE}}"})
+SCAFFOLDER_PLACEHOLDERS = frozenset(
+    {"{{PROJECT_NAME}}", "{{AUDIENCE}}", "{{AUDIENCE_BADGE}}"}
+)
 PLACEHOLDER_RE = re.compile(r"\{\{[A-Z0-9_]+\}\}")
 TODO_MARKER = "TODO(doc-miner)"
 TODO_DIRECTIVE_RE = re.compile(
@@ -201,6 +203,46 @@ def _project_names_for_template(source: str, text: str) -> set[str]:
     return names
 
 
+def _deck_project_names(source: str, text: str) -> set[str]:
+    """Infer project names that could have produced a deck's headings."""
+    forms: set[str] = set()
+    for match in scaffold_docs._HTML_HEADING_RE.finditer(source):
+        inner = match.group(2)
+        if "{{PROJECT_NAME}}" not in inner:
+            continue
+        forms.add(inner)
+        for language in ("en", "zh"):
+            rendered = scaffold_docs._rewrite_html_headings(
+                f"<h1>{inner}</h1>", language
+            )
+            forms.add(rendered[len("<h1>") : -len("</h1>")])
+    names: set[str] = set()
+    for match in scaffold_docs._HTML_HEADING_RE.finditer(text):
+        inner = match.group(2)
+        for form in forms:
+            prefix, suffix = form.split("{{PROJECT_NAME}}", 1)
+            if inner.startswith(prefix) and inner.endswith(suffix):
+                name = inner[len(prefix) : len(inner) - len(suffix)] if suffix else inner[len(prefix) :]
+                if name:
+                    names.add(name)
+    return names
+
+
+def _is_pristine_deck(source: str, text: str) -> bool:
+    """Return True if ``text`` is a byte-identical render of the deck template."""
+    audience_match = re.search(r"<!-- audience: (.+?) -->", text)
+    audience_name = audience_match.group(1) if audience_match else None
+    for project_name in _deck_project_names(source, text):
+        for flavor in ("general", "pinn", "cli", "lib", "monorepo"):
+            for language in ("bilingual", "en", "zh"):
+                rendered = scaffold_docs._render_deck(
+                    source, project_name, audience_name, flavor, language
+                )
+                if rendered == text:
+                    return True
+    return False
+
+
 def _is_pristine_scaffold(path: Path, text: str) -> bool:
     """Return True only for byte-identical current-scaffolder output."""
     template = REPO / "assets" / "templates" / path.name
@@ -208,6 +250,8 @@ def _is_pristine_scaffold(path: Path, text: str) -> bool:
         return False
 
     source = template.read_text(encoding="utf-8")
+    if path.name == scaffold_docs.DECK_FILE:
+        return _is_pristine_deck(source, text)
     audience_prefix = ""
     audience_match = re.match(r"<!-- audience: (.+?) -->\n", text)
     if audience_match:
@@ -641,6 +685,74 @@ def _safe_smoke(*, write: bool, keep_tmp: bool = False, strict: bool = False,
     return failures
 
 
+_EXTERNAL_TAG_RE = re.compile(
+    r"<(?:script|link|img|iframe|source|video|audio|embed|object)\b[^>]*"
+    r"\b(?:src|href|data)\s*=\s*[\"']\s*(?:https?:)?//",
+    re.IGNORECASE,
+)
+_EXTERNAL_CSS_RE = re.compile(
+    r"(?:url\(\s*[\"']?|@import\s+(?:url\(\s*)?[\"']?)\s*(?:https?:)?//",
+    re.IGNORECASE,
+)
+
+
+def _deck_external_resource_problems(text: str) -> list[str]:
+    problems: list[str] = []
+    if _EXTERNAL_TAG_RE.search(text):
+        problems.append("external resource attribute")
+    if _EXTERNAL_CSS_RE.search(text):
+        problems.append("external CSS resource")
+    return problems
+
+
+def _deck_checks(path: Path, strict: bool) -> int:
+    """Phase-5 checks for the self-contained HTML deck."""
+    failures = 0
+    text = path.read_text(encoding="utf-8")
+    pristine = _is_pristine_scaffold(path, text)
+    publish_ready = not pristine and _real_todo_markers(text) == 0
+
+    found = _placeholder_residue(text)
+    broken = [p for p in found if p in SCAFFOLDER_PLACEHOLDERS]
+    pending = [p for p in found if p not in SCAFFOLDER_PLACEHOLDERS]
+    if broken:
+        _print(f"{path.name}: no leftover placeholders", False, f"scaffolder placeholder survived: {broken}")
+        failures += 1
+    elif strict and pending and publish_ready:
+        _print(f"{path.name}: no leftover placeholders", False, f"found {pending}")
+        failures += 1
+    else:
+        _print(f"{path.name}: no leftover placeholders", True)
+    if pending:
+        state = "untouched scaffold" if pristine else "pending fill-in"
+        print(f"[INFO] {path.name}: {len(pending)} Phase-4 placeholder(s) ({state})")
+        if strict and not pristine and _real_todo_markers(text):
+            print(
+                f"[WARN] {path.name}: skipped {len(pending)} placeholder(s) "
+                "because real TODO(doc-miner) directives mark the file as "
+                "not publish-ready"
+            )
+
+    problems = _deck_external_resource_problems(text)
+    if problems:
+        _print(
+            f"{path.name}: self-contained (no external resources)",
+            False,
+            "; ".join(problems),
+        )
+        failures += 1
+    else:
+        _print(f"{path.name}: self-contained (no external resources)", True)
+
+    todo = _real_todo_markers(text)
+    if todo:
+        print(
+            f"[INFO] {path.name}: {todo} real TODO(doc-miner) directive(s) "
+            "(expected before Phase 4 fill-in)"
+        )
+    return failures
+
+
 def _phase5_checks(guides_dir: Path, *, strict: bool = False) -> int:
     """Mermaid fences closed, no broken `{{...}}` placeholders in shipped
     files, `TODO(doc-miner)` count printed (informational)."""
@@ -708,6 +820,109 @@ def _phase5_checks(guides_dir: Path, *, strict: bool = False) -> int:
                 "(expected before Phase 4 fill-in)"
             )
 
+    deck = guides_dir / scaffold_docs.DECK_FILE
+    if deck.is_file():
+        failures += _deck_checks(deck, strict)
+
+    return failures
+
+
+def _deck_self_checks() -> int:
+    """Prove deck scaffold language, audience, pristine, and gate behavior."""
+    failures = 0
+    templates = scaffold_docs.locate_templates_dir()
+    expected_titles = {
+        "bilingual": "<title>Demo — Project Overview / 项目速览</title>",
+        "en": "<title>Demo — Project Overview</title>",
+        "zh": "<title>Demo — 项目速览</title>",
+    }
+    expected_h2 = {
+        "bilingual": "What this repository does / 仓库定位",
+        "en": "What this repository does",
+        "zh": "仓库定位",
+    }
+    with tempfile.TemporaryDirectory(prefix="rsm-deck-self-check-") as tmp_dir:
+        root = Path(tmp_dir)
+        for lang in ("bilingual", "en", "zh"):
+            for audience in (None, "contributor"):
+                out_dir = root / f"{lang}-{audience or 'none'}"
+                with contextlib.redirect_stdout(io.StringIO()):
+                    written, skipped = scaffold_docs.materialize(
+                        templates,
+                        out_dir,
+                        "Demo",
+                        force=True,
+                        write_deck=True,
+                        audience_name=audience,
+                        lang=lang,
+                    )
+                deck = out_dir / "deck.html"
+                text = deck.read_text(encoding="utf-8") if deck.is_file() else ""
+                ok = (
+                    "deck.html" in written
+                    and not skipped
+                    and deck.is_file()
+                    and expected_titles[lang] in text
+                    and expected_h2[lang] in text
+                    and ("<!-- audience: contributor -->" in text) == (audience == "contributor")
+                    and ("Audience · contributor" in text) == (audience == "contributor")
+                    and "{{PROJECT_NAME}}" not in text
+                    and "{{AUDIENCE_BADGE}}" not in text
+                    and _is_pristine_scaffold(deck, text)
+                )
+                failures += 0 if ok else 1
+                _print(
+                    f"self-check: deck scaffold lang={lang} audience={audience or 'none'}",
+                    ok,
+                    "" if ok else f"written={written}, skipped={skipped}",
+                )
+                if ok:
+                    with contextlib.redirect_stdout(io.StringIO()):
+                        strict_failures = _phase5_checks(out_dir, strict=True)
+                    strict_ok = strict_failures == 0
+                    failures += 0 if strict_ok else 1
+                    _print(
+                        f"self-check: pristine deck passes strict lang={lang} audience={audience or 'none'}",
+                        strict_ok,
+                        "" if strict_ok else f"strict failures={strict_failures}",
+                    )
+
+        bad_dir = root / "external"
+        with contextlib.redirect_stdout(io.StringIO()):
+            scaffold_docs.materialize(templates, bad_dir, "Demo", force=True, write_deck=True)
+        deck = bad_dir / "deck.html"
+        deck.write_text(
+            deck.read_text(encoding="utf-8").replace(
+                "</body>",
+                '<script src="https://cdn.example.com/app.js"></script>\n</body>',
+            ),
+            encoding="utf-8",
+        )
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            ext_failures = _phase5_checks(bad_dir, strict=False)
+        ok = (
+            ext_failures >= 1
+            and "self-contained" in out.getvalue()
+            and "FAIL" in out.getvalue()
+        )
+        failures += 0 if ok else 1
+        _print("self-check: deck external resource fails", ok, "" if ok else f"failures={ext_failures}")
+
+        mod_dir = root / "modified"
+        with contextlib.redirect_stdout(io.StringIO()):
+            scaffold_docs.materialize(templates, mod_dir, "Demo", force=True, write_deck=True)
+        deck = mod_dir / "deck.html"
+        deck.write_text(
+            deck.read_text(encoding="utf-8") + "\n{{UNRESOLVED_FACT}}\n",
+            encoding="utf-8",
+        )
+        mod_out = io.StringIO()
+        with contextlib.redirect_stdout(mod_out):
+            mod_failures = _phase5_checks(mod_dir, strict=True)
+        ok = mod_failures == 1 and "{{UNRESOLVED_FACT}}" in mod_out.getvalue()
+        failures += 0 if ok else 1
+        _print("self-check: edited deck placeholder fails --strict", ok, "" if ok else f"failures={mod_failures}")
     return failures
 
 
@@ -748,6 +963,7 @@ def main(argv: list[str] | None = None) -> int:
     failures += _flavor_output_self_check()
     failures += _language_heading_self_check()
     failures += _h2_rewrite_self_check()
+    failures += _deck_self_checks()
     failures += _safe_smoke(write=not args.check_only, keep_tmp=args.keep_tmp,
                             strict=args.strict, guides_dir=args.guides_dir)
     print()
