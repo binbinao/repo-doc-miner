@@ -102,6 +102,8 @@ The same release can be triggered manually on GitHub: **Actions → "Release mai
 
 `main`'s ruleset `main protection` (repo rulesets, refs/heads/main) blocks deletion, force-pushes, direct human pushes, and merges without the two `ci` status checks; its only bypass actor is `DeployKey`, which is why the release workflow pushes over SSH with the deploy key instead of the workflow token (GitHub rejects GitHub Actions as a ruleset bypass actor on personal repositories). Humans still change `main` only via PR.
 
+`dev`'s ruleset `dev protection` mirrors those rules (deletion, force-push, PR + the two `ci` checks) and lets the `RepositoryRole` admin bypass it: the owner pushes `dev` directly, while any other collaborator must open a PR with passing checks. The repository is public, so `dev` (and its history) is readable by anyone — GitHub has no per-branch read visibility; only write access is restricted.
+
 ## Code Conventions & Common Patterns
 
 Both scripts follow one identical template — match it exactly when extending:
