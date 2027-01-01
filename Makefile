@@ -12,7 +12,7 @@
 # `make clean` removes build caches and the throwaway guides directory
 # the smoke battery creates; it does not touch any user files.
 
-.PHONY: help test smoke smoke-strict clean validate
+.PHONY: help test smoke smoke-strict clean validate release-main
 
 PYTHON ?= python3
 SCRIPT_DIR := scripts
@@ -28,6 +28,7 @@ help:
 	@echo "  smoke          alias for test"
 	@echo "  smoke-strict   scaffold a throwaway + audit with --strict --guides-dir"
 	@echo "  validate       run smoke + smoke-strict + check_resources"
+	@echo "  release-main   sync shipped files from dev to main (tools/release_main.sh)"
 	@echo "  clean          remove __pycache__ and the throwaway guides/ subdirectory"
 	@echo "  help           this message (default)"
 	@echo ""
@@ -51,6 +52,9 @@ smoke-strict:
 validate: smoke smoke-strict
 	@$(PYTHON) $(SCRIPT_DIR)/check_resources.py --strict
 	@echo "validate: full battery + throwaway --strict audit passed."
+
+release-main:
+	@$(CURDIR)/tools/release_main.sh
 
 clean:
 	@find . -name __pycache__ -type d -prune -exec rm -rf {} +

@@ -77,6 +77,8 @@ Drop the whole folder into your agent's skill directory:
 
 The agent auto-discovers the skill via `SKILL.md`.
 
+`main` is the release branch and carries only the skill package; development docs, plans, and CI live on `dev`.
+
 ## Quick Start
 
 Once installed, trigger the skill with a request like:

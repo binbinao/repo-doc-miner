@@ -43,6 +43,7 @@ There are no subagents, services, caches, or persistence — the data flow is fi
 | `references/` | Phase-scoped methodology docs: `topology_method.md` (why + how, and how to extend the miner), `evidence_checklist.md` (Phase-2 minimum reads, per repo flavor), `doc_outlines.md` (Phase-3 fixed section skeletons), `writing_style.md` (Phase-4 cross-cutting prose law), `edge_refinement.md` (verify/refine auto-detected edges), plus the Phase -1 trio `suitability_signals.md` (worth-mining rubric), `audience_profiling.md` (six-bucket reader taxonomy), `reading_path_suggestions.md` (audience × suitability-band entry matrix). |
 | `assets/templates/` | Markdown skeletons copied verbatim into the target repo: the core five `topology.md`, `README.md`, `developer_guide.md`, `user_guide.md`, `tutorial.md`, plus `assess.md` (materialized only on `--assess`), `_audience_block.md` (prepended only on `--audience`), and `_flavor_strip.md` (marker for `--flavor` block structure). |
 | `README.md` | Human-facing companion to `SKILL.md`: install paths, quick start, design principles. |
+| `tools/` | Dev-only release helper: `release_main.sh` rebuilds `main` from the shipped files on `dev`. Never shipped to `main`. |
 
 ## Development Commands
 
@@ -82,6 +83,20 @@ rm -rf "$tmp"
 Exit codes: `gen_topology.py` → `0` ok, `1` bad repo root or invalid `--max-edges` / `--max-entities` or unreadable tree, `2` cannot create/write the output file or the `--diff-markdown` target. `scaffold_docs.py` → `0` ok (written and/or skipped), `1` repo root absent, templates directory missing, `_audience_block.md` missing, or the audience block unreadable. A missing `assess.md` template under `--assess` now exits `1`, matching the other missing-template paths. Arguments are always positional `<repo-root>`; cwd is never used — a relative `--out` is resolved against `<repo-root>`, and a relative `--diff-markdown` is resolved against `<out>'s parent`.
 
 `--max-edges` (default 200) caps rendered edges only; it rejects values `< 0` (exit 1). `--max-entities` (default 500) caps detected entities the same way. `--diff` prints a Markdown diff to stdout without overwriting `--out`. `--diff-markdown <PATH>` writes the diff body to `<PATH>` and additionally prints to stdout; exit `2` on write failure. The diff body compares both kind counts and per-location changes; per-location comparison is bounded by the previous topology's three-example cap per kind. `--assess` additionally materializes `assess.md` (opt-in; absent by default). `--audience <NAME>` prepends `assets/templates/_audience_block.md` (with `{{AUDIENCE}}` and `{{PROJECT_NAME}}` substituted) to the four non-hub generated docs and, when `--assess` is also set, to `assess.md`; `README.md` is the hub and is never prefixed.
+
+### Branch model & release
+
+- **`dev`** — full repository: `scripts/`, `assets/`, `references/`, plus development-only files (`AGENTS.md`, `CLAUDE.md`, `Makefile`, `.github/`, `docs/`, `.superpowers/`, `tools/`). Do development and PRs here.
+- **`main`** — release package: only the files an installed skill needs — `SKILL.md`, `LICENSE`, `README.md`, `CHANGELOG.md`, `assets/templates/`, `references/`, and `scripts/` (25 files). CI does not run here; the shipped files are tested on `dev` before release.
+
+Release by committing to `dev`, then:
+
+```bash
+tools/release_main.sh          # rebuild main from dev's shipped files (working tree untouched)
+tools/release_main.sh --push   # ...and push dev + main to origin (fast-forward only)
+```
+
+`tools/release_main.sh` builds the `main` tree from the committed `dev` ref via a temporary index; it exits 0 with "already up to date" when the shipped files match. Release tags belong on the resulting `main` commit.
 
 ## Code Conventions & Common Patterns
 

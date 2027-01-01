@@ -10,6 +10,12 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 `AGENTS.md` (repo root) is the deeper companion to this file — full code-convention catalog, template contracts, verification gates, and the "Known inconsistencies to not propagate" + "Fixes already landed" ledgers. Consult it before extending either script or the templates.
 
+## Branch model
+
+- **`dev`** — full repository; all development, PRs, and CI happen here (`.github/workflows/ci.yml` triggers on `dev`).
+- **`main`** — release package only: `SKILL.md`, `LICENSE`, `README.md`, `CHANGELOG.md`, `assets/templates/`, `references/`, `scripts/` (25 files). Everything else (`AGENTS.md`, `CLAUDE.md`, `Makefile`, `.github/`, `docs/`, `.superpowers/`, `tools/`) is dev-only.
+- Release with `tools/release_main.sh` (or `make release-main`) from committed `dev`; add `--push` to push both branches. The script rebuilds `main`'s tree from the allowlist without touching the working tree.
+
 ## Critical hazard
 
 Both scripts **write files into whatever path is passed as `<repo-root>`**. Never point them at this package or any repo you do not intend to modify. Smoke-test only in a throwaway directory.
@@ -51,6 +57,7 @@ One-command equivalents (Makefile):
 make test          # = make smoke: scripts/smoke.py full battery
 make smoke-strict  # scripts/smoke.py --strict (publish gate)
 make validate      # smoke + smoke-strict
+make release-main  # rebuild main from dev's shipped files (tools/release_main.sh)
 ```
 
 ## Architecture
